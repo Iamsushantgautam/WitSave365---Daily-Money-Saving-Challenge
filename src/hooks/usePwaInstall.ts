@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 
+const INSTALLED_KEY = 'witsave365_pwa_installed';
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+interface RelatedApp {
+  platform?: string;
+  url?: string;
+  id?: string;
 }
 
 // Keep a module-level reference so navigating across routes never drops the event
@@ -13,17 +21,26 @@ function notify() {
   listeners.forEach((fn) => fn());
 }
 
-if (typeof window !== 'undefined') {
-  window.addEventListener('beforeinstallprompt', (e: Event) => {
-    e.preventDefault();
-    deferredPrompt = e as BeforeInstallPromptEvent;
-    notify();
-  });
+function readInstalledFlag(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(INSTALLED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
-  window.addEventListener('appinstalled', () => {
-    deferredPrompt = null;
-    notify();
-  });
+function writeInstalledFlag(installed: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (installed) {
+      window.localStorage.setItem(INSTALLED_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(INSTALLED_KEY);
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
 }
 
 function detectStandalone(): boolean {
@@ -31,8 +48,34 @@ function detectStandalone(): boolean {
   const nav = window.navigator as Navigator & { standalone?: boolean };
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: minimal-ui)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
     nav.standalone === true
   );
+}
+
+function detectInstalled(): boolean {
+  const standalone = detectStandalone();
+  if (standalone) {
+    writeInstalledFlag(true);
+    return true;
+  }
+  return readInstalledFlag();
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    deferredPrompt = e as BeforeInstallPromptEvent;
+    writeInstalledFlag(false);
+    notify();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    writeInstalledFlag(true);
+    notify();
+  });
 }
 
 function detectIosSafari(): boolean {
@@ -46,26 +89,48 @@ function detectIosSafari(): boolean {
 
 export function usePwaInstall() {
   const [canInstall, setCanInstall] = useState<boolean>(() => Boolean(deferredPrompt));
-  const [isInstalled, setIsInstalled] = useState<boolean>(() => detectStandalone());
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => detectInstalled());
   const isIosSafari = detectIosSafari();
 
   useEffect(() => {
     const sync = () => {
+      setIsInstalled(detectInstalled());
       setCanInstall(Boolean(deferredPrompt));
-      setIsInstalled(detectStandalone());
     };
     listeners.add(sync);
 
     const media = window.matchMedia('(display-mode: standalone)');
+    const minimalMedia = window.matchMedia('(display-mode: minimal-ui)');
+    const wcoMedia = window.matchMedia('(display-mode: window-controls-overlay)');
     media.addEventListener('change', sync);
+    minimalMedia.addEventListener('change', sync);
+    wcoMedia.addEventListener('change', sync);
 
-    const onInstalled = () => setIsInstalled(true);
-    window.addEventListener('appinstalled', onInstalled);
+    // Check browser-reported installed apps where supported
+    const nav = window.navigator as Navigator & {
+      getInstalledRelatedApps?: () => Promise<RelatedApp[]>;
+    };
+    if (typeof nav.getInstalledRelatedApps === 'function') {
+      nav
+        .getInstalledRelatedApps()
+        .then((apps) => {
+          if (Array.isArray(apps) && apps.length > 0) {
+            deferredPrompt = null;
+            writeInstalledFlag(true);
+            setIsInstalled(true);
+            setCanInstall(false);
+          }
+        })
+        .catch(() => {
+          // Ignore unsupported/permission errors
+        });
+    }
 
     return () => {
       listeners.delete(sync);
       media.removeEventListener('change', sync);
-      window.removeEventListener('appinstalled', onInstalled);
+      minimalMedia.removeEventListener('change', sync);
+      wcoMedia.removeEventListener('change', sync);
     };
   }, []);
 
@@ -75,8 +140,10 @@ export function usePwaInstall() {
     await event.prompt();
     const { outcome } = await event.userChoice;
     deferredPrompt = null;
+    if (outcome === 'accepted') {
+      writeInstalledFlag(true);
+    }
     notify();
-    if (outcome === 'accepted') setIsInstalled(true);
     return outcome;
   }, []);
 

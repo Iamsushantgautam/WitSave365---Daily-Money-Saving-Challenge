@@ -23,6 +23,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorState } from '@/components/common/ErrorState';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { SyncStatus } from '@/components/common/SyncStatus';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { getSavingStatusLabel } from '@/components/common/StatusLabel';
@@ -64,7 +65,6 @@ export function MobileDashboard({
   const [range, setRange] = useState<AnalyticsRange>('monthly');
 
   const firstName = (user?.displayName || '').trim().split(' ')[0] || 'Saver';
-  const initials = (user?.displayName || user?.email || 'U').trim().slice(0, 1).toUpperCase();
 
   const chartData = useMemo(() => {
     if (range === 'weekly') {
@@ -147,11 +147,13 @@ export function MobileDashboard({
               aria-label="Profile and settings"
               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/15 overflow-hidden"
             >
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-[14px] font-semibold">{initials}</span>
-              )}
+              <UserAvatar
+                src={user?.photoURL}
+                name={user?.displayName}
+                email={user?.email}
+                className="h-full w-full rounded-full"
+                fallbackClassName="text-[14px] font-semibold text-white"
+              />
             </Link>
           </div>
         </div>

@@ -23,7 +23,7 @@ export const APP_CONFIG = {
     role: 'Founder & Developer, Wit Tools',
     location: 'Lucknow, India',
     profession: 'MERN & Shopify Developer',
-    bio: "I'm Sushant Kumar Gautam, a full-stack developer and founder of Wit Tools. I build web applications, Shopify solutions and browser extensions with a focus on simplicity, usability and solving real-world problems.",
+    bio: 'I build practical web applications, Shopify solutions, and Chrome extensions focused on clarity, speed, and everyday usability. As the founder of Wit Tools, I focus on turning simple ideas into reliable products without unnecessary clutter.',
     chromeExtensions: [
       {
         name: 'WitScraper',

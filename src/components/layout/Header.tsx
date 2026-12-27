@@ -1,6 +1,7 @@
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandMark } from '@/components/common/BrandMark';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { SyncStatus } from '@/components/common/SyncStatus';
 import { useAuth } from '@/hooks/useAuth';
@@ -22,10 +23,6 @@ export function Header({
   onOpenMobileMenu,
 }: HeaderProps) {
   const { user } = useAuth();
-  const initials = (user?.displayName || user?.email || 'U')
-    .trim()
-    .slice(0, 1)
-    .toUpperCase();
 
   return (
     <header className="no-print sticky top-0 z-30 flex h-[var(--header-height)] w-full items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-background)] px-3 sm:px-4 md:px-5">
@@ -73,17 +70,12 @@ export function Header({
           aria-label="Profile and settings"
           className="inline-flex items-center gap-2 rounded-[var(--radius-md)] px-1 py-1 hover:bg-[var(--color-surface-hover)] transition-colors"
         >
-          {user?.photoURL ? (
-            <img
-              src={user.photoURL}
-              alt=""
-              className="h-8 w-8 rounded-full object-cover border border-[var(--color-border)]"
-            />
-          ) : (
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-primary-light)] text-[14px] font-semibold text-[var(--color-primary)]">
-              {initials}
-            </span>
-          )}
+          <UserAvatar
+            src={user?.photoURL}
+            name={user?.displayName}
+            email={user?.email}
+            className="h-8 w-8 rounded-full border border-[var(--color-border)]"
+          />
           <span className="hidden sm:inline text-[14px] font-medium text-[var(--color-text)] max-w-[160px] truncate">
             {user?.displayName || user?.email || 'Account'}
           </span>

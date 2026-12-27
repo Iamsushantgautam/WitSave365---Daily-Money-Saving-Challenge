@@ -7,7 +7,15 @@ import { ErrorBoundary } from '@/app/ErrorBoundary';
 
 function ThemedToaster() {
   const { resolvedTheme } = useTheme();
-  return <Toaster theme={resolvedTheme} position="top-right" richColors closeButton />;
+  return (
+    <Toaster
+      theme={resolvedTheme}
+      position="top-right"
+      richColors
+      closeButton
+      duration={2000}
+    />
+  );
 }
 
 export function AppProviders({ children }: { children: ReactNode }) {

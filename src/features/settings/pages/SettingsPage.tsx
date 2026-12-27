@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Download, LogOut, ShieldAlert, Smartphone, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/common/PageHeader';
+import { UserAvatar } from '@/components/common/UserAvatar';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
@@ -259,17 +260,13 @@ export function SettingsPage() {
       <section className="space-y-4 border-b border-[var(--color-border)] pb-6">
         <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Profile</h2>
         <div className="flex items-center gap-3 text-[13px]">
-          {user?.photoURL ? (
-            <img
-              src={user.photoURL}
-              alt=""
-              className="h-10 w-10 rounded-full object-cover border border-[var(--color-border)]"
-            />
-          ) : (
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary-light)] text-[15px] font-semibold text-[var(--color-primary)]">
-              {(user?.displayName || user?.email || 'U').slice(0, 1).toUpperCase()}
-            </span>
-          )}
+          <UserAvatar
+            src={user?.photoURL}
+            name={user?.displayName}
+            email={user?.email}
+            className="h-10 w-10 rounded-full border border-[var(--color-border)]"
+            fallbackClassName="bg-[var(--color-primary-light)] text-[15px] font-semibold text-[var(--color-primary)]"
+          />
           <div>
             <p className="font-medium text-[var(--color-text)]">{user?.email}</p>
             <p className="text-[12px] text-[var(--color-text-muted)]">

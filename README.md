@@ -93,6 +93,7 @@ Then fill in your values in `.env.local` (this file is gitignored and must **nev
 | `VITE_FIREBASE_APP_ID` | Yes | Firebase Console → Project Settings |
 | `VITE_FIREBASE_MEASUREMENT_ID` | Optional | Firebase Console → Project Settings |
 | `VITE_WEB3FORMS_ACCESS_KEY` | Optional | Public form access key from [web3forms.com](https://web3forms.com) (powers `/contact`) |
+| `VITE_FOUNDER_API_URL` | Optional | Public founder profile JSON API endpoint (powers `/founder` dynamically) |
 | `VITE_DISABLE_OFFLINE_CACHE` | Optional | Set `true` to disable persistent Firestore caching on shared computers |
 | `VITE_APP_URL` | Optional | Canonical public site URL for SEO metadata |
 

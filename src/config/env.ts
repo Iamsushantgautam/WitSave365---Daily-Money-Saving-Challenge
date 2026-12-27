@@ -28,6 +28,7 @@ export const ENV = {
   disableOfflineCache: import.meta.env.VITE_DISABLE_OFFLINE_CACHE === 'true',
   appUrl: (import.meta.env.VITE_APP_URL ?? 'https://witsave365.vercel.app').trim(),
   web3FormsAccessKey: (import.meta.env.VITE_WEB3FORMS_ACCESS_KEY ?? '').trim(),
+  founderApiUrl: (import.meta.env.VITE_FOUNDER_API_URL ?? '').trim(),
 } as const;
 
 export function getMissingFirebaseEnvKeys(): string[] {
