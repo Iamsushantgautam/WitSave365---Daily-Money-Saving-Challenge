@@ -14,9 +14,9 @@ export const APP_CONFIG = {
   defaultChallengeDuration: 365,
   schemaVersion: 1,
   firestoreNamespace: 'witsave365/users/accounts',
-  productionOrigin: 'https://witsave.web.app',
-  authActionUrl: 'https://witsave.web.app/auth/action',
-  authContinueUrl: 'https://witsave.web.app/login',
+  productionOrigin: 'https://witsave365.web.app',
+  authActionUrl: 'https://witsave365.web.app/auth/action',
+  authContinueUrl: 'https://witsave365.web.app/login',
   supportEmail: 'Sushantgautam@zohomail.in',
   founder: {
     name: 'Sushant Kumar Gautam',

@@ -19,4 +19,4 @@ Disallow: /forgot-password
 Disallow: /reset-password
 Disallow: /auth/action
 
-Sitemap: https://witsave.web.app/sitemap.xml
+Sitemap: https://witsave365.vercel.app/sitemap.xml

@@ -1,13 +1,13 @@
 # WitSave365
 
 **Save Daily. Grow Yearly.**  
-A product of [Wit Tools](https://wit-tools.vercel.app) — built and maintained by **Sushant Kumar Gautam**.
+A product of [Wit Tools](https://wittools.vercel.app) — built and maintained by **Sushant Kumar Gautam**.
 
 > **Important:** WitSave365 is strictly a personal savings tracking tool. It does not collect, transfer, invest, or hold real money, and it never asks for bank logins, card numbers, or UPI PINs.
 
-- **Production Domain:** `https://witsave.web.app`
+- **Live URL :** `https://witsave365.vercel.app`
 - **Support Email:** `Sushantgautam@zohomail.in`
-- **Parent Brand:** Wit Tools (`https://wit-tools.vercel.app`)
+- **Parent Brand:** Wit Tools (`https://wittools.vercel.app`)
 
 ---
 
@@ -130,13 +130,13 @@ npm run preview    # Preview production build locally
 ## Firebase Setup (Manual Steps)
 
 1. **Project:** Open **WitLab Innovation** (`witlab-innovation`) in Firebase Console — **Spark Free Plan only** (no billing required).
-2. **Authentication:** Enable **Email/Password** and **Google** sign-in providers. Add `localhost`, `witsave.web.app`, and any Vercel domain under **Authentication → Settings → Authorized domains**.
+2. **Authentication:** Enable **Email/Password** and **Google** sign-in providers. Add `localhost`, `witsave365.vercel.app`, and `witsave365.web.app` under **Authentication → Settings → Authorized domains**.
 3. **Cloud Firestore:** Create the default database in production mode.
 4. **Deploy Security Rules & Indexes:**
    ```bash
    npx firebase-tools deploy --only firestore:rules,firestore:indexes
    ```
-5. **Custom Password Reset Action URL (Optional):** In Firebase Console → Authentication → Templates → Password Reset, request/configure Action URL `https://witsave.web.app/auth/action` so reset links open directly on WitSave365. *(Note: On restricted/Identity Platform projects where the Console blocks editing Action URL, contact Firebase Support or use a server-side `generatePasswordResetLink()` endpoint.)*
+5. **Custom Password Reset Action URL (Optional):** In Firebase Console → Authentication → Templates → Password Reset, request/configure Action URL `https://witsave365.web.app/auth/action` so reset links open directly on WitSave365. *(Note: On restricted/Identity Platform projects where the Console blocks editing Action URL, contact Firebase Support or use a server-side `generatePasswordResetLink()` endpoint.)*
 
 ### Firestore Database Structure
 
@@ -162,13 +162,13 @@ witsave365/
 
 ## Deployment
 
-### Option A: Firebase Hosting (`witsave` site)
+### Option A: Firebase Hosting (`witsave365` site)
 
-`firebase.json` is configured for site `witsave` with SPA rewrites and `no-cache` headers on `/sw.js` and `/manifest.webmanifest`:
+`firebase.json` is configured for site `witsave365` with SPA rewrites and `no-cache` headers on `/sw.js` and `/manifest.webmanifest`:
 
 ```bash
 npm run build
-npx firebase-tools deploy --only hosting:witsave
+npx firebase-tools deploy --only hosting:witsave365
 ```
 
 ### Option B: Vercel
@@ -190,5 +190,5 @@ npx firebase-tools deploy --only hosting:witsave
 
 ## License & Attribution
 
-&copy; 2026 **WitSave365** — A product of [Wit Tools](https://wit-tools.vercel.app).  
+&copy; 2026 **WitSave365** — A product of [Wit Tools](https://wittools.vercel.app).  
 Designed and developed by [Sushant Kumar Gautam](https://sushant.online).

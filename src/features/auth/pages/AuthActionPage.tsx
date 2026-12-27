@@ -18,7 +18,7 @@ type ActionStatus = 'loading' | 'success' | 'error';
 
 /**
  * Custom Firebase Authentication action handler mounted at:
- *   https://witsave.web.app/auth/action
+ *   https://witsave365.web.app/auth/action
  *
  * Handles:
  *   - resetPassword        (delegates to custom ResetPasswordPage)

@@ -26,7 +26,7 @@ export const ENV = {
     appId: (import.meta.env.VITE_FIREBASE_APP_ID ?? '').trim(),
   } satisfies FirebaseEnvConfig,
   disableOfflineCache: import.meta.env.VITE_DISABLE_OFFLINE_CACHE === 'true',
-  appUrl: (import.meta.env.VITE_APP_URL ?? 'https://witsave.web.app').trim(),
+  appUrl: (import.meta.env.VITE_APP_URL ?? 'https://witsave365.vercel.app').trim(),
   web3FormsAccessKey: (import.meta.env.VITE_WEB3FORMS_ACCESS_KEY ?? '').trim(),
 } as const;
 
