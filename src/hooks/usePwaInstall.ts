@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { APP_CONFIG } from '@/config/app';
+import {
+  requestNotificationPermission,
+  resetInstallNotificationFlag,
+  showInstallNotification,
+} from '@/utils/notifications';
 
 const INSTALLED_KEY = 'witsave365_pwa_installed';
+let installToastShown = false;
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -63,11 +71,21 @@ function detectInstalled(): boolean {
   return readInstalledFlag();
 }
 
+function announceInstalled() {
+  if (!installToastShown) {
+    installToastShown = true;
+    toast.success(`${APP_CONFIG.name} installed successfully.`);
+  }
+  void showInstallNotification();
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (e: Event) => {
     e.preventDefault();
     deferredPrompt = e as BeforeInstallPromptEvent;
+    installToastShown = false;
     writeInstalledFlag(false);
+    resetInstallNotificationFlag();
     notify();
   });
 
@@ -75,6 +93,7 @@ if (typeof window !== 'undefined') {
     deferredPrompt = null;
     writeInstalledFlag(true);
     notify();
+    announceInstalled();
   });
 }
 
@@ -142,6 +161,13 @@ export function usePwaInstall() {
     deferredPrompt = null;
     if (outcome === 'accepted') {
       writeInstalledFlag(true);
+      notify();
+      const permission = await requestNotificationPermission();
+      if (permission === 'granted') {
+        await showInstallNotification();
+      }
+      announceInstalled();
+      return outcome;
     }
     notify();
     return outcome;
