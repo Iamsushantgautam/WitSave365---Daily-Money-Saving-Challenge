@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Deny all access by default — blocks unauthenticated users and other apps' paths.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isValidPaise(val, maxPaise) {
+      return val is int && val >= 0 && val <= maxPaise;
+    }
+
+    function isIsoDateString(val) {
+      return val is string && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isDayId(val) {
+      return val is string && val.matches('^day-[0-9]{4}$');
+    }
+
+    function isValidChallengeType(t) {
+      return t in ['incremental', 'fixed', 'reverse', 'custom_incremental', 'goal_based', 'flexible'];
+    }
+
+    function isValidChallengeStatus(s) {
+      return s in ['active', 'paused', 'completed', 'archived'];
+    }
+
+    function isValidTheme(t) {
+      return t in ['light', 'dark', 'system'];
+    }
+
+    function isValidAccount(data, uid) {
+      return data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid == uid
+        && isOptionalString(data.get('displayName', null), 120)
+        && isOptionalString(data.get('email', null), 254)
+        && isOptionalString(data.get('photoURL', null), 1024)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(data) {
+      return data.keys().hasOnly([
+          'currency',
+          'timezone',
+          'theme',
+          'onboardingCompleted',
+          'offlinePersistenceEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isNonEmptyString(data.currency, 8)
+        && isNonEmptyString(data.timezone, 64)
+        && isValidTheme(data.theme)
+        && data.onboardingCompleted is bool
+        && (!('offlinePersistenceEnabled' in data) || data.offlinePersistenceEnabled is bool)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChallenge(data) {
+      let maxPaise = 100000000000; // ₹100 Cr safety ceiling
+      return data.keys().hasOnly([
+          'name',
+          'description',
+          'type',
+          'startDate',
+          'endDate',
+          'duration',
+          'startingAmount',
+          'dailyIncrement',
+          'fixedAmount',
+          'targetAmount',
+          'status',
+          'pausedAt',
+          'totalPausedDays',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isNonEmptyString(data.name, 100)
+        && isOptionalString(data.get('description', null), 500)
+        && isValidChallengeType(data.type)
+        && isIsoDateString(data.startDate)
+        && (!('endDate' in data) || data.endDate == null || isIsoDateString(data.endDate))
+        && data.duration is int && data.duration >= 1 && data.duration <= 3650
+        && isValidPaise(data.startingAmount, maxPaise)
+        && isValidPaise(data.dailyIncrement, maxPaise)
+        && isValidPaise(data.fixedAmount, maxPaise)
+        && isValidPaise(data.targetAmount, maxPaise)
+        && isValidChallengeStatus(data.status)
+        && (!('pausedAt' in data) || data.pausedAt == null || isIsoDateString(data.pausedAt))
+        && (!('totalPausedDays' in data) || (data.totalPausedDays is int && data.totalPausedDays >= 0 && data.totalPausedDays <= 3650))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavingDay(data, dayId) {
+      let maxPaise = 100000000000;
+      return isDayId(dayId)
+        && data.keys().hasOnly([
+          'dayNumber',
+          'date',
+          'actualAmount',
+          'note',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 3650
+        && dayId == ('day-' + (
+            data.dayNumber < 10 ? '000' + string(data.dayNumber) :
+            data.dayNumber < 100 ? '00' + string(data.dayNumber) :
+            data.dayNumber < 1000 ? '0' + string(data.dayNumber) :
+            string(data.dayNumber)
+          ))
+        && isIsoDateString(data.date)
+        && isValidPaise(data.actualAmount, maxPaise)
+        && isOptionalString(data.get('note', ''), 240)
+        && (!('clientUpdatedAt' in data) || isOptionalString(data.clientUpdatedAt, 40))
+        && data.updatedAt is timestamp;
+    }
+
+    // WitSave365 user account hierarchy
+    match /witsave365/users/accounts/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && isValidAccount(request.resource.data, uid)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(uid)
+        && isValidAccount(request.resource.data, uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
+
+      // User settings/preferences document
+      match /settings/preferences {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && isValidPreferences(request.resource.data)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(uid)
+          && isValidPreferences(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(uid);
+      }
+
+      // User challenges collection
+      match /challenges/{challengeId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && isValidChallenge(request.resource.data)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(uid)
+          && isValidChallenge(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(uid);
+
+        // Daily savings subcollection: savings/{dayId}
+        match /savings/{dayId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && isValidSavingDay(request.resource.data, dayId)
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.updatedAt == request.time;
+          allow update: if isOwner(uid)
+            && isValidSavingDay(request.resource.data, dayId)
+            && request.resource.data.dayNumber == resource.data.dayNumber
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isOwner(uid);
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+export interface SpinnerProps {
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+}
+
+const sizeClasses: Record<'sm' | 'md' | 'lg', string> = {
+  sm: 'h-4 w-4 border-2',
+  md: 'h-5 w-5 border-2',
+  lg: 'h-7 w-7 border-[3px]',
+};
+
+export function Spinner({ size = 'md', label = 'Loading' }: SpinnerProps) {
+  return (
+    <span
+      role="status"
+      aria-label={label}
+      className={`inline-block rounded-full border-current border-t-transparent animate-spin ${sizeClasses[size]}`}
+    />
+  );
+}

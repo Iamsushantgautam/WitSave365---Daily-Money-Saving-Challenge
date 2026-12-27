@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Allow: /how-it-works
+Allow: /challenges
+Allow: /calculator
+Allow: /about
+Allow: /founder
+Allow: /contact
+Allow: /faq
+Allow: /privacy
+Allow: /terms
+Allow: /cookie-policy
+Allow: /disclaimer
+Disallow: /app/
+Disallow: /app
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /auth/action
+
+Sitemap: https://witsave.web.app/sitemap.xml

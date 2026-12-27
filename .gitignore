@@ -1,0 +1,71 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Dependencies and build output
+node_modules
+dist
+dist-ssr
+dev-dist
+coverage
+.vercel
+.turbo
+.cache
+*.local
+
+# Environment variables & secrets (NEVER commit API keys or local config)
+.env
+.env.*
+!.env.example
+*.env
+*.secret
+secrets.*
+credentials.*
+serviceAccount*.json
+*service-account*.json
+*firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+
+# Keys & certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.crt
+
+# Firebase local artifacts & emulator data
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+emulator-data/
+.runtimeconfig.json
+
+# Test & debug artifacts
+playwright-report/
+test-results/
+
+# Local user data exports / scratch backups
+*.bak
+*.backup.json
+
+# Editor directories and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
