@@ -197,6 +197,16 @@ export async function checkUserActionCode(oobCode: string) {
 
 export async function updateUserDisplayName(user: User, displayName: string): Promise<void> {
   const trimmed = displayName.trim();
+  if (trimmed.length < APP_CONFIG.minDisplayNameLength) {
+    throw new Error(
+      `APP:Display name must be at least ${APP_CONFIG.minDisplayNameLength} characters.`
+    );
+  }
+  if (trimmed.length > APP_CONFIG.maxDisplayNameLength) {
+    throw new Error(
+      `APP:Display name must be ${APP_CONFIG.maxDisplayNameLength} characters or fewer.`
+    );
+  }
   await updateProfile(user, { displayName: trimmed });
   const db = requireFirestore();
   await updateDoc(doc(db, firestorePaths.account(user.uid)), {

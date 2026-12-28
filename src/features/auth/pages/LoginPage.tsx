@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { APP_CONFIG } from '@/config/app';
 import { FirebaseSetupNotice } from '@/components/common/FirebaseSetupNotice';
 import { GoogleSignInButton } from '@/features/auth/components/GoogleSignInButton';
 import { loginSchema, type LoginFormValues } from '@/features/auth/schemas/authSchemas';
@@ -101,6 +102,7 @@ export function LoginPage() {
           type="email"
           autoComplete="email"
           placeholder="you@example.com"
+          maxLength={APP_CONFIG.maxEmailLength}
           error={errors.email?.message}
           disabled={!firebaseReady}
           {...register('email')}
@@ -110,6 +112,7 @@ export function LoginPage() {
           type="password"
           autoComplete="current-password"
           placeholder="Enter your password"
+          maxLength={APP_CONFIG.maxPasswordLength}
           error={errors.password?.message}
           disabled={!firebaseReady}
           {...register('password')}

@@ -11,8 +11,9 @@ import {
   FIXED_AMOUNT_PRESETS_RUPEES,
 } from '@/config/app';
 import type { ChallengeRecord, ChallengeType, CurrencyCode } from '@/types';
-import { formatCurrency, fromPaise, toPaise } from '@/utils/currency';
+import { formatCurrency, fromPaise, parseCurrencyInputToPaise, toPaise } from '@/utils/currency';
 import { addDaysToDateString, computeInclusiveDuration, getTodayInTimezone } from '@/utils/dates';
+import { isValidIsoDate } from '@/lib/firebase/validation';
 import { getChallengePreview } from '@/utils/savings';
 import type { CreateChallengeInput } from '@/features/challenges/services/challengeService';
 
@@ -45,7 +46,7 @@ export function ChallengeFormDialog({
   const [type, setType] = useState<ChallengeType>('incremental');
   const [startDate, setStartDate] = useState(defaultToday);
   const [targetDate, setTargetDate] = useState(addDaysToDateString(defaultToday, 364));
-  const [duration, setDuration] = useState<number>(365);
+  const [duration, setDuration] = useState<string>('365');
   const [startingInput, setStartingInput] = useState('1');
   const [incrementInput, setIncrementInput] = useState('1');
   const [fixedInput, setFixedInput] = useState('100');
@@ -61,7 +62,7 @@ export function ChallengeFormDialog({
       setDescription(editing.description ?? '');
       setType(editing.type);
       setStartDate(editing.startDate);
-      setDuration(editing.duration);
+      setDuration(String(editing.duration));
       setTargetDate(addDaysToDateString(editing.startDate, editing.duration - 1));
       setStartingInput(String(fromPaise(editing.startingAmount) || 0));
       setIncrementInput(String(fromPaise(editing.dailyIncrement) || 0));
@@ -72,7 +73,7 @@ export function ChallengeFormDialog({
       setDescription('');
       setType('incremental');
       setStartDate(defaultToday);
-      setDuration(365);
+      setDuration('365');
       setTargetDate(addDaysToDateString(defaultToday, 364));
       setStartingInput('1');
       setIncrementInput('1');
@@ -83,25 +84,32 @@ export function ChallengeFormDialog({
 
   const effectiveDuration = useMemo(() => {
     if (type === 'goal_based') {
-      return computeInclusiveDuration(startDate, targetDate);
+      if (!isValidIsoDate(startDate) || !isValidIsoDate(targetDate)) return 1;
+      return Math.max(1, Math.min(APP_CONFIG.maxDurationDays, computeInclusiveDuration(startDate, targetDate)));
     }
-    return Math.max(1, Math.min(APP_CONFIG.maxDurationDays, Math.floor(Number(duration) || 1)));
+    const parsed = Number(duration);
+    if (!Number.isFinite(parsed)) return 1;
+    return Math.max(1, Math.min(APP_CONFIG.maxDurationDays, Math.floor(parsed)));
   }, [type, startDate, targetDate, duration]);
 
   const calcInput = useMemo(() => {
+    const parseSafePaise = (raw: string): number => {
+      const parsed = parseCurrencyInputToPaise(raw);
+      if (parsed === null) return 0;
+      return Math.min(APP_CONFIG.maxAmountPaise, parsed);
+    };
+
     const startPaise =
       type === 'incremental' || type === 'reverse' || type === 'custom_incremental'
-        ? toPaise(Math.max(0, Number(startingInput) || 0))
+        ? parseSafePaise(startingInput)
         : 0;
     const incPaise =
       type === 'incremental' || type === 'reverse' || type === 'custom_incremental'
-        ? toPaise(Math.max(0, Number(incrementInput) || 0))
+        ? parseSafePaise(incrementInput)
         : 0;
-    const fixedPaise = type === 'fixed' ? toPaise(Math.max(0, Number(fixedInput) || 0)) : 0;
+    const fixedPaise = type === 'fixed' ? parseSafePaise(fixedInput) : 0;
     const goalPaise =
-      type === 'goal_based' || type === 'flexible'
-        ? toPaise(Math.max(0, Number(goalInput) || 0))
-        : 0;
+      type === 'goal_based' || type === 'flexible' ? parseSafePaise(goalInput) : 0;
 
     return {
       type,
@@ -119,35 +127,130 @@ export function ChallengeFormDialog({
     e.preventDefault();
     setError(null);
 
-    if (!name.trim()) {
-      setError('Please enter a challenge name.');
+    const trimmedName = name.trim();
+    const trimmedDescription = description.trim();
+
+    if (trimmedName.length < APP_CONFIG.minChallengeNameLength) {
+      setError(`Challenge name must be at least ${APP_CONFIG.minChallengeNameLength} characters.`);
       return;
     }
-    if (!startDate) {
+    if (trimmedName.length > APP_CONFIG.maxChallengeNameLength) {
+      setError(`Challenge name must be ${APP_CONFIG.maxChallengeNameLength} characters or fewer.`);
+      return;
+    }
+    if (trimmedDescription.length > APP_CONFIG.maxChallengeDescriptionLength) {
+      setError(`Description cannot exceed ${APP_CONFIG.maxChallengeDescriptionLength} characters.`);
+      return;
+    }
+    if (!isValidIsoDate(startDate)) {
       setError('Please choose a valid start date.');
       return;
     }
-    if (effectiveDuration < 1 || effectiveDuration > APP_CONFIG.maxDurationDays) {
+
+    let finalDuration: number;
+    if (type === 'goal_based') {
+      if (!isValidIsoDate(targetDate)) {
+        setError('Please choose a valid target completion date.');
+        return;
+      }
+      if (targetDate < startDate) {
+        setError('Target completion date cannot be earlier than the start date.');
+        return;
+      }
+      finalDuration = computeInclusiveDuration(startDate, targetDate);
+    } else {
+      if (!/^\d+$/.test(duration.trim())) {
+        setError(`Duration must be a whole number between 1 and ${APP_CONFIG.maxDurationDays} days.`);
+        return;
+      }
+      finalDuration = Number(duration);
+    }
+
+    if (
+      !Number.isInteger(finalDuration) ||
+      finalDuration < 1 ||
+      finalDuration > APP_CONFIG.maxDurationDays
+    ) {
       setError(`Duration must be between 1 and ${APP_CONFIG.maxDurationDays} days.`);
       return;
     }
-    if (type !== 'flexible' && preview.totalTarget <= 0) {
+
+    let startingAmount = 0;
+    let dailyIncrement = 0;
+    let fixedAmount = 0;
+    let goalAmount = 0;
+
+    if (type === 'incremental' || type === 'reverse' || type === 'custom_incremental') {
+      const parsedStart = parseCurrencyInputToPaise(startingInput);
+      const parsedInc = parseCurrencyInputToPaise(incrementInput);
+      if (parsedStart === null) {
+        setError('Enter a valid non-negative starting amount (up to 2 decimal places).');
+        return;
+      }
+      if (parsedInc === null) {
+        setError('Enter a valid non-negative daily increment (up to 2 decimal places).');
+        return;
+      }
+      if (parsedStart > APP_CONFIG.maxAmountPaise || parsedInc > APP_CONFIG.maxAmountPaise) {
+        setError('Amount exceeds the maximum allowed limit.');
+        return;
+      }
+      startingAmount = parsedStart;
+      dailyIncrement = parsedInc;
+    } else if (type === 'fixed') {
+      const parsedFixed = parseCurrencyInputToPaise(fixedInput);
+      if (parsedFixed === null || parsedFixed <= 0) {
+        setError('Enter a valid fixed daily amount greater than zero (up to 2 decimal places).');
+        return;
+      }
+      if (parsedFixed > APP_CONFIG.maxAmountPaise) {
+        setError('Fixed daily amount exceeds the maximum allowed limit.');
+        return;
+      }
+      fixedAmount = parsedFixed;
+    } else if (type === 'goal_based' || type === 'flexible') {
+      const parsedGoal = goalInput.trim() === '' && type === 'flexible' ? 0 : parseCurrencyInputToPaise(goalInput);
+      if (parsedGoal === null) {
+        setError('Enter a valid target amount (up to 2 decimal places).');
+        return;
+      }
+      if (parsedGoal > APP_CONFIG.maxAmountPaise) {
+        setError('Target amount exceeds the maximum allowed limit.');
+        return;
+      }
+      goalAmount = parsedGoal;
+    }
+
+    const computedPreview = getChallengePreview({
+      type,
+      duration: finalDuration,
+      startingAmount,
+      dailyIncrement,
+      fixedAmount,
+      targetAmount: goalAmount,
+    });
+
+    if (type !== 'flexible' && computedPreview.totalTarget <= 0) {
       setError('Target amount must be greater than zero.');
+      return;
+    }
+    if (computedPreview.totalTarget > APP_CONFIG.maxAmountPaise) {
+      setError('Projected total exceeds the maximum allowed limit. Please lower your amount or duration.');
       return;
     }
 
     setSubmitting(true);
     try {
       await onSubmit({
-        name: name.trim(),
-        description: description.trim() || null,
+        name: trimmedName,
+        description: trimmedDescription || null,
         type,
         startDate,
-        duration: effectiveDuration,
-        startingAmount: calcInput.startingAmount,
-        dailyIncrement: calcInput.dailyIncrement,
-        fixedAmount: calcInput.fixedAmount,
-        targetAmount: preview.totalTarget,
+        duration: finalDuration,
+        startingAmount,
+        dailyIncrement,
+        fixedAmount,
+        targetAmount: computedPreview.totalTarget,
       });
       onClose();
     } catch (err) {
@@ -165,7 +268,7 @@ export function ChallengeFormDialog({
       description="Configure your saving rules. Targets update dynamically."
       maxWidth="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {editing && (
           <div className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-warning-light)] px-3 py-2 text-[12px] text-[var(--color-text)]">
             <AlertTriangle className="h-4 w-4 text-[var(--color-warning)] shrink-0 mt-0.5" aria-hidden="true" />
@@ -241,8 +344,10 @@ export function ChallengeFormDialog({
               type="number"
               min={1}
               max={APP_CONFIG.maxDurationDays}
-              value={String(duration)}
-              onChange={(e) => setDuration(Math.max(1, Number(e.target.value) || 1))}
+              step={1}
+              inputMode="numeric"
+              value={duration}
+              onChange={(e) => setDuration(e.target.value)}
               required
             />
           )}
@@ -254,9 +359,9 @@ export function ChallengeFormDialog({
               <button
                 key={preset}
                 type="button"
-                onClick={() => setDuration(preset)}
+                onClick={() => setDuration(String(preset))}
                 className={`px-2.5 py-1 rounded-[var(--radius-sm)] border text-[12px] font-medium cursor-pointer ${
-                  duration === preset
+                  Number(duration) === preset
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)]'
                     : 'border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]'
                 }`}
@@ -271,17 +376,17 @@ export function ChallengeFormDialog({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label={type === 'reverse' ? `Final day amount (${currency})` : `Starting amount (${currency})`}
-              type="number"
-              min={0}
-              step="0.5"
+              type="text"
+              inputMode="decimal"
+              maxLength={APP_CONFIG.maxAmountInputLength}
               value={startingInput}
               onChange={(e) => setStartingInput(e.target.value)}
             />
             <Input
               label={`Daily increment (${currency})`}
-              type="number"
-              min={0}
-              step="0.5"
+              type="text"
+              inputMode="decimal"
+              maxLength={APP_CONFIG.maxAmountInputLength}
               value={incrementInput}
               onChange={(e) => setIncrementInput(e.target.value)}
             />
@@ -292,9 +397,9 @@ export function ChallengeFormDialog({
           <div className="space-y-2">
             <Input
               label={`Fixed daily amount (${currency})`}
-              type="number"
-              min={1}
-              step="1"
+              type="text"
+              inputMode="decimal"
+              maxLength={APP_CONFIG.maxAmountInputLength}
               value={fixedInput}
               onChange={(e) => setFixedInput(e.target.value)}
             />
@@ -320,9 +425,9 @@ export function ChallengeFormDialog({
         {(type === 'goal_based' || type === 'flexible') && (
           <Input
             label={type === 'flexible' ? `Optional target goal (${currency})` : `Target amount (${currency})`}
-            type="number"
-            min={0}
-            step="100"
+            type="text"
+            inputMode="decimal"
+            maxLength={APP_CONFIG.maxAmountInputLength}
             value={goalInput}
             onChange={(e) => setGoalInput(e.target.value)}
           />

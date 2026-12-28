@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   Settings,
+  StickyNote,
   Target,
 } from 'lucide-react';
 import { BrandMark } from '@/components/common/BrandMark';
@@ -18,6 +19,7 @@ export const DASHBOARD_NAV_ITEMS = [
   { to: '/app/challenges', label: 'Challenges', icon: Target, end: false },
   { to: '/app/reports', label: 'Reports', icon: BarChart3, end: false },
   { to: '/app/milestones', label: 'Milestones', icon: Flag, end: false },
+  { to: '/app/notes', label: 'Sticky Notes', icon: StickyNote, end: false },
   { to: '/app/settings', label: 'Settings', icon: Settings, end: false },
 ] as const;
 

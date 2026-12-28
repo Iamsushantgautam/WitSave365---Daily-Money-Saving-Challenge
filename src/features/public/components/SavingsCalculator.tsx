@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { CHALLENGE_TYPE_META, DURATION_PRESETS } from '@/config/app';
+import { APP_CONFIG, CHALLENGE_TYPE_META, DURATION_PRESETS } from '@/config/app';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import type { ChallengeType } from '@/types';
-import { formatCurrency, toPaise } from '@/utils/currency';
+import { formatCurrency, parseCurrencyInputToPaise } from '@/utils/currency';
 import { getChallengePreview } from '@/utils/savings';
 
 const TYPE_OPTIONS = (Object.keys(CHALLENGE_TYPE_META) as ChallengeType[]).map((key) => ({
@@ -27,20 +27,36 @@ export function SavingsCalculator({ compact = false }: SavingsCalculatorProps) {
   const [goalRupees, setGoalRupees] = useState<string>('50000');
 
   const preview = useMemo(() => {
-    const startVal = Math.max(0, Number(startingRupees) || 0);
-    const incVal = Math.max(0, Number(incrementRupees) || 0);
-    const fixedVal = Math.max(0, Number(fixedRupees) || 0);
-    const goalVal = Math.max(0, Number(goalRupees) || 0);
-    const safeDuration = Math.max(1, Math.min(3650, Math.floor(Number(duration) || 1)));
+    const parseSafePaise = (raw: string): number => {
+      const parsed = parseCurrencyInputToPaise(raw);
+      if (parsed === null) return 0;
+      return Math.min(APP_CONFIG.maxAmountPaise, parsed);
+    };
 
-    return getChallengePreview({
+    const safeDuration = Math.max(
+      1,
+      Math.min(APP_CONFIG.maxDurationDays, Math.floor(Number(duration) || 1))
+    );
+
+    const raw = getChallengePreview({
       type,
       duration: safeDuration,
-      startingAmount: type === 'incremental' || type === 'reverse' || type === 'custom_incremental' ? toPaise(startVal) : 0,
-      dailyIncrement: type === 'incremental' || type === 'reverse' || type === 'custom_incremental' ? toPaise(incVal) : 0,
-      fixedAmount: type === 'fixed' ? toPaise(fixedVal) : 0,
-      targetAmount: type === 'goal_based' || type === 'flexible' ? toPaise(goalVal) : 0,
+      startingAmount:
+        type === 'incremental' || type === 'reverse' || type === 'custom_incremental'
+          ? parseSafePaise(startingRupees)
+          : 0,
+      dailyIncrement:
+        type === 'incremental' || type === 'reverse' || type === 'custom_incremental'
+          ? parseSafePaise(incrementRupees)
+          : 0,
+      fixedAmount: type === 'fixed' ? parseSafePaise(fixedRupees) : 0,
+      targetAmount: type === 'goal_based' || type === 'flexible' ? parseSafePaise(goalRupees) : 0,
     });
+
+    return {
+      ...raw,
+      totalTarget: Math.min(APP_CONFIG.maxAmountPaise, Math.max(0, raw.totalTarget)),
+    };
   }, [type, duration, startingRupees, incrementRupees, fixedRupees, goalRupees]);
 
   return (
@@ -65,9 +81,18 @@ export function SavingsCalculator({ compact = false }: SavingsCalculatorProps) {
               label="Duration (days)"
               type="number"
               min={1}
-              max={3650}
+              max={APP_CONFIG.maxDurationDays}
+              step={1}
+              inputMode="numeric"
               value={String(duration)}
-              onChange={(e) => setDuration(Math.max(1, Math.min(3650, Number(e.target.value) || 1)))}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (!Number.isFinite(n)) {
+                  setDuration(1);
+                  return;
+                }
+                setDuration(Math.max(1, Math.min(APP_CONFIG.maxDurationDays, Math.floor(n))));
+              }}
             />
           </div>
 
@@ -92,17 +117,17 @@ export function SavingsCalculator({ compact = false }: SavingsCalculatorProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 label={type === 'reverse' ? 'Final day amount (₹)' : 'Starting amount (₹)'}
-                type="number"
-                min={0}
-                step="0.5"
+                type="text"
+                inputMode="decimal"
+                maxLength={APP_CONFIG.maxAmountInputLength}
                 value={startingRupees}
                 onChange={(e) => setStartingRupees(e.target.value)}
               />
               <Input
                 label="Daily step increment (₹)"
-                type="number"
-                min={0}
-                step="0.5"
+                type="text"
+                inputMode="decimal"
+                maxLength={APP_CONFIG.maxAmountInputLength}
                 value={incrementRupees}
                 onChange={(e) => setIncrementRupees(e.target.value)}
               />
@@ -112,9 +137,9 @@ export function SavingsCalculator({ compact = false }: SavingsCalculatorProps) {
           {type === 'fixed' && (
             <Input
               label="Fixed daily amount (₹)"
-              type="number"
-              min={1}
-              step="1"
+              type="text"
+              inputMode="decimal"
+              maxLength={APP_CONFIG.maxAmountInputLength}
               value={fixedRupees}
               onChange={(e) => setFixedRupees(e.target.value)}
             />
@@ -123,9 +148,9 @@ export function SavingsCalculator({ compact = false }: SavingsCalculatorProps) {
           {(type === 'goal_based' || type === 'flexible') && (
             <Input
               label="Target savings goal (₹)"
-              type="number"
-              min={1}
-              step="100"
+              type="text"
+              inputMode="decimal"
+              maxLength={APP_CONFIG.maxAmountInputLength}
               value={goalRupees}
               onChange={(e) => setGoalRupees(e.target.value)}
             />

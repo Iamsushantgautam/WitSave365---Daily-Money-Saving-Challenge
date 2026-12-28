@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
+import { APP_CONFIG } from '@/config/app';
 import { BrandMark } from '@/components/common/BrandMark';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
@@ -322,6 +323,7 @@ export function ResetPasswordPage() {
                   type={showNewPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   placeholder="Enter new password"
+                  maxLength={APP_CONFIG.maxPasswordLength}
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? `${newPwdId}-error` : undefined}
                   className={`h-[40px] w-full rounded-[var(--radius-md)] border bg-[var(--color-background)] pl-3 pr-10 text-[14px] text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] transition-colors ${
@@ -416,6 +418,7 @@ export function ResetPasswordPage() {
                   type={showConfirmPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   placeholder="Re-enter new password"
+                  maxLength={APP_CONFIG.maxPasswordLength}
                   aria-invalid={Boolean(errors.confirmPassword)}
                   aria-describedby={errors.confirmPassword ? `${confirmPwdId}-error` : undefined}
                   className={`h-[40px] w-full rounded-[var(--radius-md)] border bg-[var(--color-background)] pl-3 pr-10 text-[14px] text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] transition-colors ${

@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { APP_CONFIG } from '@/config/app';
 import { BrandMark } from '@/components/common/BrandMark';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -158,6 +159,7 @@ export function ForgotPasswordPage() {
               type="email"
               autoComplete="email"
               placeholder="you@example.com"
+              maxLength={APP_CONFIG.maxEmailLength}
               error={errors.email?.message}
               disabled={!firebaseReady}
               {...register('email')}

@@ -374,7 +374,7 @@ export function MobileDashboard({
                         }
                       />
                       <Tooltip
-                        cursor={{ fill: 'var(--color-surface-hover)' }}
+                        cursor={false}
                         contentStyle={{
                           backgroundColor: 'var(--color-background)',
                           borderColor: 'var(--color-border)',

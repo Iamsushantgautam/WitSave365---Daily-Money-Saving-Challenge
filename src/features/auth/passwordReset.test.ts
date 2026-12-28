@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
   resetPasswordSchema,
 } from '@/features/auth/schemas/authSchemas';
 import { evaluatePasswordStrength } from '@/features/auth/utils/passwordStrength';
@@ -27,6 +30,44 @@ describe('Forgot password & Reset password schemas', () => {
       resetPasswordSchema.safeParse({
         password: 'StrongPassword1!',
         confirmPassword: 'StrongPassword1!',
+      }).success
+    ).toBe(true);
+    expect(
+      resetPasswordSchema.safeParse({
+        password: 'a'.repeat(129),
+        confirmPassword: 'a'.repeat(129),
+      }).success
+    ).toBe(false);
+  });
+
+  it('enforces max lengths and prevents reusing current password on change password', () => {
+    expect(
+      loginSchema.safeParse({
+        email: `${'a'.repeat(250)}@example.com`,
+        password: 'password123',
+        rememberMe: true,
+      }).success
+    ).toBe(false);
+    expect(
+      registerSchema.safeParse({
+        name: 'A'.repeat(41),
+        email: 'user@example.com',
+        password: 'StrongPassword1!',
+        confirmPassword: 'StrongPassword1!',
+      }).success
+    ).toBe(false);
+    expect(
+      changePasswordSchema.safeParse({
+        currentPassword: 'SamePassword1!',
+        newPassword: 'SamePassword1!',
+        confirmPassword: 'SamePassword1!',
+      }).success
+    ).toBe(false);
+    expect(
+      changePasswordSchema.safeParse({
+        currentPassword: 'OldPassword1!',
+        newPassword: 'NewPassword2!',
+        confirmPassword: 'NewPassword2!',
       }).success
     ).toBe(true);
   });

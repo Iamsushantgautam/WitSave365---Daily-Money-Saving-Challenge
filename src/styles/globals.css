@@ -976,3 +976,136 @@ svg {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* =========================================================
+   Sticky Notes Flat Styles (no lift/shadow hover effects)
+   ========================================================= */
+.sticky-note-card {
+  box-shadow: none;
+}
+
+.sticky-note-default {
+  background-color: var(--color-background);
+  border-color: var(--color-border);
+}
+
+.sticky-note-blue {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+[data-theme="dark"] .sticky-note-blue {
+  background-color: rgba(30, 58, 138, 0.28);
+  border-color: rgba(96, 165, 250, 0.4);
+}
+
+.sticky-note-amber {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+}
+
+[data-theme="dark"] .sticky-note-amber {
+  background-color: rgba(120, 53, 15, 0.28);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.sticky-note-green {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+[data-theme="dark"] .sticky-note-green {
+  background-color: rgba(20, 83, 45, 0.28);
+  border-color: rgba(74, 222, 128, 0.4);
+}
+
+.sticky-note-rose {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+}
+
+[data-theme="dark"] .sticky-note-rose {
+  background-color: rgba(136, 19, 55, 0.28);
+  border-color: rgba(251, 113, 133, 0.4);
+}
+
+.sticky-note-violet {
+  background-color: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+[data-theme="dark"] .sticky-note-violet {
+  background-color: rgba(76, 29, 149, 0.28);
+  border-color: rgba(167, 139, 250, 0.4);
+}
+
+.sticky-note-charcoal {
+  background-color: #27272a;
+  border-color: #3f3f46;
+  color: #f4f4f5;
+  --color-text: #f4f4f5;
+  --color-text-secondary: #d4d4d8;
+  --color-text-muted: #a1a1aa;
+  --color-border: #3f3f46;
+  --color-border-strong: #52525b;
+}
+
+/* =========================================================
+   Clean Scrollbars (hidden globally, minimal in Notepad)
+   ========================================================= */
+html,
+body,
+*:not(.note-scrollbar) {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*:not(.note-scrollbar)::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Minimal, arrow-free scrollbar for the Sticky Notes editor body */
+.note-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+
+[data-theme="dark"] .note-scrollbar {
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+
+.note-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.note-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.note-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.note-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.32);
+  border-radius: 9999px;
+}
+
+.note-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.55);
+}
+
+[data-theme="dark"] .note-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.28);
+}
+
+[data-theme="dark"] .note-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.5);
+}

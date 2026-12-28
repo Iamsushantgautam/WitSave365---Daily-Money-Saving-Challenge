@@ -91,6 +91,10 @@ export function QuickSavingSheet({
       setError('Amount exceeds the allowed limit.');
       return;
     }
+    if (note.trim().length > APP_CONFIG.maxNoteLength) {
+      setError(`Note cannot exceed ${APP_CONFIG.maxNoteLength} characters.`);
+      return;
+    }
 
     setSaving(true);
     try {
@@ -183,6 +187,7 @@ export function QuickSavingSheet({
               id={amountId}
               type="text"
               inputMode="decimal"
+              maxLength={APP_CONFIG.maxAmountInputLength}
               autoFocus
               placeholder="0"
               value={amountInput}
@@ -231,6 +236,9 @@ export function QuickSavingSheet({
               placeholder="e.g., Added to savings jar"
               className="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-background)] px-3 text-[14px] text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)]"
             />
+            <span className="block text-[11px] text-[var(--color-text-muted)] text-right tabular-nums">
+              {note.length}/{APP_CONFIG.maxNoteLength}
+            </span>
           </div>
 
           {hasSavedEntry && (

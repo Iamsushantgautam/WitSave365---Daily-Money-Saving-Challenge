@@ -28,7 +28,9 @@ export function parseCurrencyInputToPaise(input: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
   const num = Number(cleaned);
   if (!Number.isFinite(num) || num < 0) return null;
-  return Math.round(num * 100);
+  const paise = Math.round(num * 100);
+  if (!Number.isSafeInteger(paise)) return null;
+  return paise;
 }
 
 export function getCurrencyMeta(code: CurrencyCode = 'INR') {

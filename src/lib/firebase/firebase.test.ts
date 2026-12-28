@@ -6,7 +6,9 @@ import {
   assertValidIsoDate,
   assertValidPaise,
   assertValidSavingEntryFields,
+  isValidIsoDate,
 } from '@/lib/firebase/validation';
+import { parseCurrencyInputToPaise } from '@/utils/currency';
 import {
   detectLocalStorageData,
   dismissLocalMigrationPrompt,
@@ -59,11 +61,25 @@ describe('Firestore field validation', () => {
 
   it('validates ISO dates and day numbers', () => {
     expect(assertValidIsoDate('2027-01-01')).toBe('2027-01-01');
+    expect(isValidIsoDate('2028-02-29')).toBe(true); // leap year
+    expect(isValidIsoDate('2027-02-29')).toBe(false); // non-leap year
+    expect(isValidIsoDate('2027-13-01')).toBe(false);
     expect(() => assertValidIsoDate('01-01-2027')).toThrow(/YYYY-MM-DD/);
+    expect(() => assertValidIsoDate('2027-02-31')).toThrow(/valid calendar date/);
     expect(assertValidDayNumber(1)).toBe(1);
     expect(assertValidDayNumber(365)).toBe(365);
     expect(() => assertValidDayNumber(0)).toThrow();
     expect(() => assertValidDayNumber(1.5)).toThrow();
+  });
+
+  it('parses currency inputs safely and rejects invalid formats', () => {
+    expect(parseCurrencyInputToPaise('100')).toBe(10000);
+    expect(parseCurrencyInputToPaise('1,250.50')).toBe(125050);
+    expect(parseCurrencyInputToPaise('-10')).toBeNull();
+    expect(parseCurrencyInputToPaise('12.345')).toBeNull();
+    expect(parseCurrencyInputToPaise('1e5')).toBeNull();
+    expect(parseCurrencyInputToPaise('abc')).toBeNull();
+    expect(parseCurrencyInputToPaise('999999999999999999')).toBeNull();
   });
 
   it('validates challenge fields and rejects malformed configs', () => {
@@ -81,6 +97,19 @@ describe('Firestore field validation', () => {
         status: 'active',
       })
     ).not.toThrow();
+
+    expect(() =>
+      assertValidChallengeFields({
+        name: 'A',
+        type: 'incremental',
+        startDate: '2027-01-01',
+        duration: 365,
+        startingAmount: 100,
+        dailyIncrement: 100,
+        fixedAmount: 0,
+        targetAmount: 6679500,
+      })
+    ).toThrow(/Challenge name/);
 
     expect(() =>
       assertValidChallengeFields({

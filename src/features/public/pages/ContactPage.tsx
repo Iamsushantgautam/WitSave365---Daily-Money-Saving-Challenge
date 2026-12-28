@@ -18,6 +18,12 @@ const INQUIRY_TYPES = [
   { value: 'Feature Request', label: 'Feature Request' },
 ];
 
+const ALLOWED_INQUIRY_VALUES = new Set(INQUIRY_TYPES.map((item) => item.value));
+
+type ContactFieldErrors = Partial<Record<'name' | 'email' | 'subject' | 'message', string>>;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function ContactPage() {
   usePageMeta({
     title: `Contact — ${APP_CONFIG.name} | ${APP_CONFIG.parentBrand}`,
@@ -34,6 +40,16 @@ export function ContactPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
+
+  const clearFieldError = (field: keyof ContactFieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const resetForm = () => {
     setInquiryType('General Question');
@@ -43,6 +59,7 @@ export function ContactPage() {
     setMessage('');
     setBotcheck(false);
     setErrorMessage(null);
+    setFieldErrors({});
     setSubmitted(false);
   };
 
@@ -54,14 +71,39 @@ export function ContactPage() {
     const trimmedEmail = email.trim();
     const trimmedSubject = subject.trim();
     const trimmedMessage = message.trim();
+    const safeInquiryType = ALLOWED_INQUIRY_VALUES.has(inquiryType)
+      ? inquiryType
+      : 'General Question';
 
-    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
-      setErrorMessage('Please enter your name, email address, and message.');
-      return;
+    const nextErrors: ContactFieldErrors = {};
+
+    if (trimmedName.length < APP_CONFIG.minContactNameLength) {
+      nextErrors.name = `Name must be at least ${APP_CONFIG.minContactNameLength} characters.`;
+    } else if (trimmedName.length > APP_CONFIG.maxContactNameLength) {
+      nextErrors.name = `Name must be ${APP_CONFIG.maxContactNameLength} characters or fewer.`;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setErrorMessage('Please enter a valid email address so we can reply to you.');
+    if (!trimmedEmail) {
+      nextErrors.email = 'Please enter your email address.';
+    } else if (trimmedEmail.length > APP_CONFIG.maxEmailLength) {
+      nextErrors.email = `Email must be ${APP_CONFIG.maxEmailLength} characters or fewer.`;
+    } else if (!EMAIL_RE.test(trimmedEmail)) {
+      nextErrors.email = 'Please enter a valid email address.';
+    }
+
+    if (trimmedSubject.length > APP_CONFIG.maxContactSubjectLength) {
+      nextErrors.subject = `Subject must be ${APP_CONFIG.maxContactSubjectLength} characters or fewer.`;
+    }
+
+    if (trimmedMessage.length < APP_CONFIG.minContactMessageLength) {
+      nextErrors.message = `Message must be at least ${APP_CONFIG.minContactMessageLength} characters.`;
+    } else if (trimmedMessage.length > APP_CONFIG.maxContactMessageLength) {
+      nextErrors.message = `Message must be ${APP_CONFIG.maxContactMessageLength} characters or fewer.`;
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setErrorMessage('Please fix the highlighted fields before sending.');
       return;
     }
 
@@ -72,6 +114,7 @@ export function ContactPage() {
       return;
     }
 
+    setFieldErrors({});
     setErrorMessage(null);
     setSubmitting(true);
 
@@ -85,8 +128,8 @@ export function ContactPage() {
         body: JSON.stringify({
           access_key: ENV.web3FormsAccessKey,
           from_name: `${APP_CONFIG.name} Contact Form`,
-          subject: trimmedSubject || `[${APP_CONFIG.name}] ${inquiryType} from ${trimmedName}`,
-          inquiry_type: inquiryType,
+          subject: trimmedSubject || `[${APP_CONFIG.name}] ${safeInquiryType} from ${trimmedName}`,
+          inquiry_type: safeInquiryType,
           name: trimmedName,
           email: trimmedEmail,
           message: trimmedMessage,
@@ -198,7 +241,12 @@ export function ContactPage() {
                 <Input
                   label="Your name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    clearFieldError('name');
+                  }}
+                  maxLength={APP_CONFIG.maxContactNameLength}
+                  error={fieldErrors.name}
                   placeholder="Full name"
                   autoComplete="name"
                   required
@@ -207,7 +255,12 @@ export function ContactPage() {
                   label="Email address"
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError('email');
+                  }}
+                  maxLength={APP_CONFIG.maxEmailLength}
+                  error={fieldErrors.email}
                   placeholder="you@example.com"
                   autoComplete="email"
                   required
@@ -217,7 +270,12 @@ export function ContactPage() {
               <Input
                 label="Subject (optional)"
                 value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  clearFieldError('subject');
+                }}
+                maxLength={APP_CONFIG.maxContactSubjectLength}
+                error={fieldErrors.subject}
                 placeholder="Brief summary of your message"
               />
 
@@ -232,11 +290,38 @@ export function ContactPage() {
                   id="contact-message"
                   rows={4}
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    clearFieldError('message');
+                  }}
+                  maxLength={APP_CONFIG.maxContactMessageLength}
+                  aria-invalid={Boolean(fieldErrors.message)}
+                  aria-describedby={fieldErrors.message ? 'contact-message-error' : 'contact-message-count'}
                   placeholder="Write your message or feedback here..."
                   required
-                  className="w-full rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] px-3 py-2 text-[14px] text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] resize-y"
+                  className={`w-full rounded-[8px] border bg-[var(--color-background)] px-3 py-2 text-[14px] text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] resize-y ${
+                    fieldErrors.message
+                      ? 'border-[var(--color-danger)]'
+                      : 'border-[var(--color-border)] focus:border-[var(--color-primary)]'
+                  }`}
                 />
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  {fieldErrors.message ? (
+                    <p id="contact-message-error" role="alert" className="text-[var(--color-danger)]">
+                      {fieldErrors.message}
+                    </p>
+                  ) : (
+                    <span className="text-[var(--color-text-muted)]">
+                      Minimum {APP_CONFIG.minContactMessageLength} characters
+                    </span>
+                  )}
+                  <span
+                    id="contact-message-count"
+                    className="text-[var(--color-text-muted)] tabular-nums shrink-0"
+                  >
+                    {message.length}/{APP_CONFIG.maxContactMessageLength}
+                  </span>
+                </div>
               </div>
 
               {errorMessage && (

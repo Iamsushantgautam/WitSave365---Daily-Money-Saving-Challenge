@@ -48,6 +48,36 @@ service cloud.firestore {
       return t in ['light', 'dark', 'system'];
     }
 
+    function isValidNoteColor(c) {
+      return c in ['default', 'blue', 'amber', 'green', 'rose', 'violet', 'charcoal'];
+    }
+
+    function isValidNoteAlign(a) {
+      return a in ['left', 'center', 'right'];
+    }
+
+    function isValidStickyNote(data) {
+      return data.keys().hasOnly([
+          'title',
+          'blocks',
+          'align',
+          'color',
+          'pinned',
+          'clientCreatedAt',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isOptionalString(data.get('title', ''), 120)
+        && data.blocks is list && data.blocks.size() <= 100
+        && isValidNoteAlign(data.align)
+        && isValidNoteColor(data.color)
+        && data.pinned is bool
+        && (!('clientCreatedAt' in data) || isOptionalString(data.clientCreatedAt, 40))
+        && (!('clientUpdatedAt' in data) || isOptionalString(data.clientUpdatedAt, 40))
+        && data.updatedAt is timestamp;
+    }
+
     function isValidAccount(data, uid) {
       return data.keys().hasOnly([
           'uid',
@@ -166,6 +196,20 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time;
         allow update: if isOwner(uid)
           && isValidPreferences(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(uid);
+      }
+
+      // User sticky notes collection
+      match /notes/{noteId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && isValidStickyNote(request.resource.data)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(uid)
+          && isValidStickyNote(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.updatedAt == request.time;
         allow delete: if isOwner(uid);

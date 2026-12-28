@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, Check, Grid3x3, List, Search, Target } from 'lucide-react';
 import { toast } from 'sonner';
+import { APP_CONFIG } from '@/config/app';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -200,6 +201,7 @@ export function TrackerPage() {
             <input
               type="search"
               aria-label="Search day, date, or note"
+              maxLength={APP_CONFIG.maxSearchLength}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search day, date, note..."

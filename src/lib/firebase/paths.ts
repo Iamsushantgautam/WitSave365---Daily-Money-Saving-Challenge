@@ -11,6 +11,8 @@
  *                 {dayId}
  *           settings/
  *             preferences
+ *           notes/
+ *             {noteId}
  */
 export const FIRESTORE_ROOT = 'witsave365/users/accounts';
 
@@ -30,4 +32,6 @@ export const firestorePaths = {
     `${FIRESTORE_ROOT}/${uid}/challenges/${challengeId}/savings`,
   savingDay: (uid: string, challengeId: string, dayId: string) =>
     `${FIRESTORE_ROOT}/${uid}/challenges/${challengeId}/savings/${dayId}`,
+  notes: (uid: string) => `${FIRESTORE_ROOT}/${uid}/notes`,
+  note: (uid: string, noteId: string) => `${FIRESTORE_ROOT}/${uid}/notes/${noteId}`,
 } as const;

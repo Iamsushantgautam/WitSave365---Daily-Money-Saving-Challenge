@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { APP_CONFIG } from '@/config/app';
+import { isValidIsoDate } from '@/lib/firebase/validation';
 
-export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format');
+export const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format')
+  .refine((val) => isValidIsoDate(val), 'Invalid calendar date');
 
 export const challengeTypeSchema = z.enum([
   'incremental',

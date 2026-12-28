@@ -29,10 +29,29 @@ export function assertValidPaise(value: number, fieldName = 'Amount'): number {
   return value;
 }
 
+export function isValidIsoDate(dateStr: string): boolean {
+  const trimmed = dateStr.trim();
+  if (!ISO_DATE_RE.test(trimmed)) return false;
+  const parts = trimmed.split('-').map(Number);
+  const year = parts[0]!;
+  const month = parts[1]!;
+  const day = parts[2]!;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() === month - 1 &&
+    d.getUTCDate() === day
+  );
+}
+
 export function assertValidIsoDate(dateStr: string, fieldName = 'Date'): string {
   const trimmed = dateStr.trim();
   if (!ISO_DATE_RE.test(trimmed)) {
     throw new Error(`APP:${fieldName} must use YYYY-MM-DD format.`);
+  }
+  if (!isValidIsoDate(trimmed)) {
+    throw new Error(`APP:${fieldName} is not a valid calendar date.`);
   }
   return trimmed;
 }
@@ -57,9 +76,12 @@ export function assertValidChallengeFields(input: {
   status?: ChallengeStatus;
 }): void {
   const name = input.name.trim();
-  if (!name || name.length > APP_CONFIG.maxChallengeNameLength) {
+  if (
+    name.length < APP_CONFIG.minChallengeNameLength ||
+    name.length > APP_CONFIG.maxChallengeNameLength
+  ) {
     throw new Error(
-      `APP:Challenge name must be between 1 and ${APP_CONFIG.maxChallengeNameLength} characters.`
+      `APP:Challenge name must be between ${APP_CONFIG.minChallengeNameLength} and ${APP_CONFIG.maxChallengeNameLength} characters.`
     );
   }
   if (

@@ -32,6 +32,7 @@ const TrackerPage = lazy(() => import('@/features/savings/pages/TrackerPage').th
 const ChallengesPage = lazy(() => import('@/features/challenges/pages/ChallengesPage').then((m) => ({ default: m.ChallengesPage })));
 const ReportsPage = lazy(() => import('@/features/reports/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 const MilestonesPage = lazy(() => import('@/features/milestones/pages/MilestonesPage').then((m) => ({ default: m.MilestonesPage })));
+const NotesPage = lazy(() => import('@/features/notes/pages/NotesPage').then((m) => ({ default: m.NotesPage })));
 const SettingsPage = lazy(() => import('@/features/settings/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 function PageLoader({ children }: { children: ReactNode }) {
@@ -109,6 +110,7 @@ export const router = createBrowserRouter([
           { path: 'challenges', element: <PageLoader><ChallengesPage /></PageLoader> },
           { path: 'reports', element: <PageLoader><ReportsPage /></PageLoader> },
           { path: 'milestones', element: <PageLoader><MilestonesPage /></PageLoader> },
+          { path: 'notes', element: <PageLoader><NotesPage /></PageLoader> },
           { path: 'settings', element: <PageLoader><SettingsPage /></PageLoader> },
         ],
       },

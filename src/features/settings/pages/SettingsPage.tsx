@@ -1,7 +1,32 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, Download, LogOut, ShieldAlert, Smartphone, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  Flag,
+  HelpCircle,
+  Info,
+  KeyRound,
+  Lock,
+  LogOut,
+  Mail,
+  Monitor,
+  Moon,
+  Pencil,
+  Shield,
+  ShieldAlert,
+  Smartphone,
+  StickyNote,
+  Sun,
+  Target,
+  Trash2,
+  Upload,
+  UserCircle2,
+  Wallet,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { UserAvatar } from '@/components/common/UserAvatar';
@@ -39,6 +64,12 @@ import type { CurrencyCode, SavingsDayEntry, ThemePreference } from '@/types';
 import { getFriendlyErrorMessage } from '@/utils/errors';
 import { usePageMeta } from '@/utils/seo';
 
+const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Monitor }[] = [
+  { value: 'system', label: 'System', icon: Monitor },
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+];
+
 export function SettingsPage() {
   usePageMeta({ title: 'Settings — WitSave365', noIndex: true });
   const { user, preferences, savePreferences, signOut, refreshUser } = useAuth();
@@ -47,6 +78,8 @@ export function SettingsPage() {
   const { challenges } = useWorkspace();
 
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
+  const [displayNameError, setDisplayNameError] = useState('');
+  const [editingName, setEditingName] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [currency, setCurrency] = useState<CurrencyCode>(preferences.currency);
@@ -57,6 +90,11 @@ export function SettingsPage() {
   const [importPreview, setImportPreview] = useState<BackupPayload | null>(null);
   const [importing, setImporting] = useState(false);
 
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   const [deleteDataOpen, setDeleteDataOpen] = useState(false);
   const [deleteDataLoading, setDeleteDataLoading] = useState(false);
   const [cleanupStatus, setCleanupStatus] = useState('');
@@ -66,8 +104,17 @@ export function SettingsPage() {
   const [deleteAccountLoading, setDeleteAccountLoading] = useState(false);
   const [deleteSharedConfirm, setDeleteSharedConfirm] = useState(false);
 
+  useEffect(() => {
+    setDisplayName(user?.displayName ?? '');
+  }, [user?.displayName]);
+
+  useEffect(() => {
+    setCurrency(preferences.currency);
+  }, [preferences.currency]);
+
   const hasPasswordProvider = Boolean(user?.providerData.some((p) => p.providerId === 'password'));
   const hasGoogleProvider = Boolean(user?.providerData.some((p) => p.providerId === 'google.com'));
+  const hasPhoneProvider = Boolean(user?.providerData.some((p) => p.providerId === 'phone'));
 
   const passwordForm = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
@@ -76,11 +123,27 @@ export function SettingsPage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !displayName.trim()) return;
+    if (!user) return;
+    const trimmed = displayName.trim();
+    if (trimmed.length < APP_CONFIG.minDisplayNameLength) {
+      setDisplayNameError(
+        `Display name must be at least ${APP_CONFIG.minDisplayNameLength} characters.`
+      );
+      return;
+    }
+    if (trimmed.length > APP_CONFIG.maxDisplayNameLength) {
+      setDisplayNameError(
+        `Display name must be ${APP_CONFIG.maxDisplayNameLength} characters or fewer.`
+      );
+      return;
+    }
+    setDisplayNameError('');
     setSavingProfile(true);
     try {
-      await updateUserDisplayName(user, displayName);
+      await updateUserDisplayName(user, trimmed);
       await refreshUser();
+      setEditingName(false);
+      setProfileOpen(false);
       toast.success('Profile updated.');
     } catch (err) {
       toast.error(getFriendlyErrorMessage(err));
@@ -97,6 +160,7 @@ export function SettingsPage() {
         currency,
         theme,
       });
+      setCurrencyOpen(false);
       toast.success('Preferences saved.');
     } catch (err) {
       toast.error(getFriendlyErrorMessage(err));
@@ -105,11 +169,23 @@ export function SettingsPage() {
     }
   };
 
+  const handleSelectTheme = async (next: ThemePreference) => {
+    setTheme(next);
+    setThemeOpen(false);
+    if (!user) return;
+    try {
+      await savePreferences({ currency, theme: next });
+    } catch {
+      // Theme still applies locally immediately
+    }
+  };
+
   const handlePasswordChange = async (values: ChangePasswordFormValues) => {
     if (!user) return;
     try {
       await changeUserPassword(user, values.currentPassword, values.newPassword);
       passwordForm.reset();
+      setPasswordOpen(false);
       toast.success('Password changed successfully.');
     } catch (err) {
       toast.error(getFriendlyErrorMessage(err));
@@ -148,6 +224,14 @@ export function SettingsPage() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > APP_CONFIG.maxBackupFileSizeBytes) {
+      toast.error('Backup file is too large (maximum 5 MB).');
+      return;
+    }
+    if (file.type && file.type !== 'application/json' && !file.name.toLowerCase().endsWith('.json')) {
+      toast.error('Please select a valid .json backup file.');
+      return;
+    }
     try {
       const text = await file.text();
       const parsedJson: unknown = JSON.parse(text);
@@ -235,6 +319,10 @@ export function SettingsPage() {
       toast.error('Please confirm you understand the shared account impact.');
       return;
     }
+    if (hasPasswordProvider && !deletePassword) {
+      toast.error('Please enter your current password to delete your account.');
+      return;
+    }
     setDeleteAccountLoading(true);
     try {
       await reauthenticateUser(user, hasPasswordProvider ? deletePassword : undefined);
@@ -249,223 +337,868 @@ export function SettingsPage() {
     }
   };
 
-  return (
-    <div className="space-y-8 max-w-3xl">
-      <PageHeader
-        title="Settings"
-        description="Manage your profile, preferences, account security, and backups."
-      />
+  const connectedLabels = [
+    hasPasswordProvider ? 'Email' : null,
+    hasGoogleProvider ? 'Google' : null,
+    hasPhoneProvider ? 'Phone' : null,
+  ].filter(Boolean) as string[];
 
-      {/* Profile Section */}
-      <section className="space-y-4 border-b border-[var(--color-border)] pb-6">
-        <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Profile</h2>
-        <div className="flex items-center gap-3 text-[13px]">
+  const createdLabel = user?.metadata?.creationTime
+    ? new Date(user.metadata.creationTime).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      })
+    : '—';
+
+  const themeLabel =
+    THEME_OPTIONS.find((opt) => opt.value === theme)?.label ?? 'System';
+
+  const rowClass =
+    'flex w-full items-center justify-between gap-3 px-4 py-3.5 min-h-[52px] text-left cursor-pointer active:bg-[var(--color-surface-hover)]';
+
+  return (
+    <div className="space-y-6 max-w-5xl">
+      {/* =========================================================
+          MOBILE NATIVE-STYLE PROFILE & SETTINGS (md:hidden)
+          ========================================================= */}
+      <div className="md:hidden space-y-5 -mx-4 -mt-3 px-4 pt-4 pb-2 bg-[var(--color-surface)] min-h-[calc(100dvh-var(--header-height)-var(--mobile-nav-height)-env(safe-area-inset-bottom,0px))]">
+        {/* Top Profile Card */}
+        <button
+          type="button"
+          onClick={() => setProfileOpen(true)}
+          className="flex w-full items-center gap-4 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 text-left cursor-pointer"
+        >
           <UserAvatar
             src={user?.photoURL}
             name={user?.displayName}
             email={user?.email}
-            className="h-10 w-10 rounded-full border border-[var(--color-border)]"
-            fallbackClassName="bg-[var(--color-primary-light)] text-[15px] font-semibold text-[var(--color-primary)]"
+            className="h-16 w-16 rounded-full border border-[var(--color-border)]"
+            fallbackClassName="bg-[var(--color-primary-light)] text-[22px] font-semibold text-[var(--color-primary)]"
           />
-          <div>
-            <p className="font-medium text-[var(--color-text)]">{user?.email}</p>
-            <p className="text-[12px] text-[var(--color-text-muted)]">
-              Account created:{' '}
-              {user?.metadata?.creationTime
-                ? new Date(user.metadata.creationTime).toLocaleDateString()
-                : '—'}
+          <div className="min-w-0 flex-1">
+            <p className="text-[18px] font-semibold leading-snug text-[var(--color-text)] [overflow-wrap:anywhere]">
+              {user?.displayName || 'WitSave365 Member'}
+            </p>
+            <p className="text-[13px] leading-snug text-[var(--color-text-muted)] [overflow-wrap:anywhere] mt-0.5">
+              {user?.email || user?.phoneNumber || 'Signed in'}
+            </p>
+            <p className="text-[12px] text-[var(--color-text-muted)] mt-1">
+              Joined {createdLabel}
+            </p>
+          </div>
+        </button>
+
+        {/* Account Group */}
+        <div className="space-y-2">
+          <h2 className="px-1 text-[13px] font-medium text-[var(--color-text-muted)]">
+            Account
+          </h2>
+          <div className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] divide-y divide-[var(--color-border)] overflow-hidden">
+            <button type="button" onClick={() => setProfileOpen(true)} className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <UserCircle2 className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Manage Profile
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </button>
+
+            <button type="button" onClick={() => setSecurityOpen(true)} className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <Lock className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Password &amp; Security
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </button>
+
+            <button type="button" onClick={() => setCurrencyOpen(true)} className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <Wallet className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Currency
+                </span>
+              </span>
+              <span className="flex items-center gap-2 shrink-0">
+                <span className="text-[13px] text-[var(--color-text-muted)]">{currency}</span>
+                <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+              </span>
+            </button>
+
+            {(canInstall || isInstalled) && (
+              <button
+                type="button"
+                disabled={isInstalled}
+                onClick={async () => {
+                  const outcome = await promptInstall();
+                  if (outcome === 'accepted') {
+                    toast.success('WitSave365 installed!');
+                  }
+                }}
+                className={`${rowClass} disabled:cursor-default`}
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <Smartphone className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                  <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                    App Install
+                  </span>
+                </span>
+                <span className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={`text-[13px] ${
+                      isInstalled ? 'text-[var(--color-success)] font-medium' : 'text-[var(--color-text-muted)]'
+                    }`}
+                  >
+                    {isInstalled ? 'Installed' : 'Install'}
+                  </span>
+                  {!isInstalled && (
+                    <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                  )}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Preferences & Workspace Group */}
+        <div className="space-y-2">
+          <h2 className="px-1 text-[13px] font-medium text-[var(--color-text-muted)]">
+            Preferences
+          </h2>
+          <div className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] divide-y divide-[var(--color-border)] overflow-hidden">
+            <button type="button" onClick={() => setThemeOpen(true)} className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <Sun className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Theme
+                </span>
+              </span>
+              <span className="flex items-center gap-2 shrink-0">
+                <span className="text-[13px] text-[var(--color-text-muted)]">{themeLabel}</span>
+                <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+              </span>
+            </button>
+
+            <Link to="/app/challenges" className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <Target className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Challenges
+                </span>
+              </span>
+              <span className="flex items-center gap-2 shrink-0">
+                <span className="text-[13px] text-[var(--color-text-muted)] tabular-nums">
+                  {challenges.length}
+                </span>
+                <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+              </span>
+            </Link>
+
+            <Link to="/app/milestones" className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <Flag className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Milestones
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </Link>
+
+            <Link to="/app/notes" className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <StickyNote className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Sticky Notes
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Data & Backup Group */}
+        <div className="space-y-2">
+          <h2 className="px-1 text-[13px] font-medium text-[var(--color-text-muted)]">
+            Data &amp; Backup
+          </h2>
+          <div className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] divide-y divide-[var(--color-border)] overflow-hidden">
+            <button
+              type="button"
+              disabled={exportingJson}
+              onClick={handleExportJson}
+              className={rowClass}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Download className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Export JSON Backup
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className={rowClass}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Upload className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Import JSON Backup
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDeleteDataOpen(true)}
+              className={rowClass}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Trash2 className="h-[19px] w-[19px] text-[var(--color-danger)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-danger)] truncate">
+                  Delete Challenge Data
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-danger)] shrink-0" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDeleteAccountOpen(true)}
+              className={rowClass}
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <ShieldAlert className="h-[19px] w-[19px] text-[var(--color-danger)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-danger)] truncate">
+                  Delete Account
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-danger)] shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Support Group */}
+        <div className="space-y-2">
+          <h2 className="px-1 text-[13px] font-medium text-[var(--color-text-muted)]">
+            Support
+          </h2>
+          <div className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] divide-y divide-[var(--color-border)] overflow-hidden">
+            <Link to="/faq" className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <HelpCircle className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Help Center
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </Link>
+
+            <Link to="/contact" className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <Mail className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Contact Us
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </Link>
+
+            <Link to="/about" className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <Info className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  About Us
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </Link>
+
+            <Link to="/privacy" className={rowClass}>
+              <span className="flex items-center gap-3 min-w-0">
+                <Shield className="h-[19px] w-[19px] text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[var(--color-text)] truncate">
+                  Privacy Policy
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 text-[var(--color-text-secondary)] shrink-0" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Sign Out */}
+        <div className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] overflow-hidden">
+          <button type="button" onClick={() => signOut()} className={rowClass}>
+            <span className="flex items-center gap-3 min-w-0">
+              <LogOut className="h-[19px] w-[19px] text-[var(--color-danger)] shrink-0" aria-hidden="true" />
+              <span className="text-[15px] font-medium text-[var(--color-danger)] truncate">
+                Sign out
+              </span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* =========================================================
+          DESKTOP SETTINGS LAYOUT (hidden md:block)
+          ========================================================= */}
+      <div className="hidden md:block space-y-6">
+        <PageHeader
+          title="Profile & Settings"
+          description="Manage your account, appearance, security, and savings backups."
+        />
+
+        {/* Profile Overview Card */}
+        <section className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] p-6 space-y-5">
+          <div className="flex items-center gap-4">
+            <UserAvatar
+              src={user?.photoURL}
+              name={user?.displayName}
+              email={user?.email}
+              className="h-16 w-16 rounded-full border border-[var(--color-border)]"
+              fallbackClassName="bg-[var(--color-primary-light)] text-[22px] font-semibold text-[var(--color-primary)]"
+            />
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-start gap-2 min-w-0">
+                <h2 className="text-[20px] font-semibold leading-snug text-[var(--color-text)] [overflow-wrap:anywhere]">
+                  {user?.displayName || 'WitSave365 Member'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDisplayName(user?.displayName ?? '');
+                    setDisplayNameError('');
+                    setEditingName((prev) => !prev);
+                  }}
+                  aria-label="Edit display name"
+                  aria-expanded={editingName}
+                  title="Edit display name"
+                  className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-primary)] transition-colors cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="text-[14px] leading-snug text-[var(--color-text-secondary)] [overflow-wrap:anywhere]">
+                {user?.email || user?.phoneNumber || 'Signed in'}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-[12px] text-[var(--color-text-muted)]">
+                <span>Joined {createdLabel}</span>
+                {connectedLabels.map((label) => (
+                  <span
+                    key={label}
+                    className="inline-flex items-center rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 font-medium text-[var(--color-text-secondary)]"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => signOut()}
+              className="shrink-0"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign out
+            </Button>
+          </div>
+
+          {editingName && (
+            <form
+              onSubmit={handleSaveProfile}
+              className="pt-4 border-t border-[var(--color-border)] flex flex-wrap items-end gap-3 max-w-lg"
+            >
+              <div className="flex-1 min-w-[200px]">
+                <Input
+                  label="Display name"
+                  value={displayName}
+                  onChange={(e) => {
+                    setDisplayName(e.target.value);
+                    if (displayNameError) setDisplayNameError('');
+                  }}
+                  maxLength={APP_CONFIG.maxDisplayNameLength}
+                  error={displayNameError || undefined}
+                  hint={`${displayName.length}/${APP_CONFIG.maxDisplayNameLength} characters`}
+                  placeholder="Your name"
+                  autoFocus
+                />
+              </div>
+              <div className="flex items-center gap-2 shrink-0 sm:mb-5">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDisplayName(user?.displayName ?? '');
+                    setDisplayNameError('');
+                    setEditingName(false);
+                  }}
+                  disabled={savingProfile}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" loading={savingProfile}>
+                  Save name
+                </Button>
+              </div>
+            </form>
+          )}
+        </section>
+
+      {/* Two-column Desktop Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {/* Preferences & App */}
+        <section className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 sm:p-6 space-y-5">
+          <div className="space-y-0.5">
+            <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Preferences</h2>
+            <p className="text-[13px] text-[var(--color-text-muted)]">
+              Choose your display currency and appearance.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <Select
+              label="Currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              options={CURRENCY_OPTIONS.map((c) => ({ value: c.code, label: c.label }))}
+            />
+
+            <div className="space-y-1.5">
+              <span className="block text-[14px] font-medium text-[var(--color-text)]">Theme</span>
+              <div
+                className="grid grid-cols-3 gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] p-1"
+                role="group"
+                aria-label="Theme preference"
+              >
+                {THEME_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  const active = theme === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setTheme(opt.value)}
+                      aria-pressed={active}
+                      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[6px] text-[13px] font-medium cursor-pointer ${
+                        active
+                          ? 'bg-[var(--color-background)] text-[var(--color-primary)] border border-[var(--color-border)]'
+                          : 'text-[var(--color-text-secondary)] border border-transparent'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <Button
+              onClick={handleSavePreferences}
+              loading={savingPrefs}
+              className="w-full sm:w-auto"
+            >
+              Save preferences
+            </Button>
+          </div>
+
+          {/* App Install Status */}
+          <div className="pt-4 border-t border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <h3 className="text-[14px] font-medium text-[var(--color-text)] inline-flex items-center gap-2">
+                <Smartphone className="h-4 w-4 text-[var(--color-primary)] shrink-0" aria-hidden="true" />
+                <span>WitSave365 App</span>
+              </h3>
+              <p className="text-[13px] text-[var(--color-text-muted)]">
+                {isInstalled
+                  ? 'Installed on this device.'
+                  : isIosSafari
+                    ? 'On Safari, tap Share then Add to Home Screen.'
+                    : canInstall
+                      ? 'Install for faster access and offline use.'
+                      : 'Install from your browser menu anytime.'}
+              </p>
+            </div>
+            {isInstalled ? (
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--color-success)] shrink-0">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                Installed
+              </span>
+            ) : canInstall ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full sm:w-auto shrink-0"
+                onClick={async () => {
+                  const outcome = await promptInstall();
+                  if (outcome === 'accepted') {
+                    toast.success('WitSave365 installed!');
+                  }
+                }}
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Install
+              </Button>
+            ) : null}
+          </div>
+        </section>
+
+        {/* Security & Data Management */}
+        <div className="space-y-6">
+          {/* Security */}
+          <section className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 sm:p-6 space-y-4">
+            <div className="space-y-0.5">
+              <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Account Security</h2>
+              <p className="text-[13px] text-[var(--color-text-muted)]">
+                Manage sign-in methods and your password.
+              </p>
+            </div>
+
+            <div className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]">
+              <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-[14px] font-medium text-[var(--color-text)]">Google Account</p>
+                  <p className="text-[12px] text-[var(--color-text-muted)]">
+                    {hasGoogleProvider ? 'Connected for quick sign-in' : 'Not linked yet'}
+                  </p>
+                </div>
+                {hasGoogleProvider ? (
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--color-success)] shrink-0">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    Linked
+                  </span>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleLinkGoogle}
+                    className="w-full sm:w-auto shrink-0"
+                  >
+                    Link Google
+                  </Button>
+                )}
+              </div>
+
+              {hasPasswordProvider && (
+                <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-medium text-[var(--color-text)]">Password</p>
+                    <p className="text-[12px] text-[var(--color-text-muted)]">
+                      Update your email/password login credentials.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPasswordOpen(true)}
+                    className="w-full sm:w-auto shrink-0"
+                  >
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                    Change
+                  </Button>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Backups & Data */}
+          <section className="rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background)] p-4 sm:p-6 space-y-4">
+            <div className="space-y-0.5">
+              <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Backups &amp; Data</h2>
+              <p className="text-[13px] text-[var(--color-text-muted)]">
+                Export your challenges as JSON or restore from a previous backup.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <Button
+                variant="outline"
+                onClick={handleExportJson}
+                loading={exportingJson}
+                fullWidth
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Export JSON
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportFile}
+                className="hidden"
+              />
+              <Button
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                fullWidth
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                Import JSON
+              </Button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* Danger Zone */}
+      <section className="rounded-[8px] border border-[var(--color-danger)]/35 bg-[var(--color-danger-light)]/25 p-4 sm:p-6 space-y-4">
+        <div className="flex items-start gap-2.5">
+          <ShieldAlert
+            className="h-5 w-5 text-[var(--color-danger)] shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <div className="space-y-0.5">
+            <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Danger Zone</h2>
+            <p className="text-[13px] text-[var(--color-text-secondary)] leading-relaxed">
+              Deleting challenge data removes {APP_CONFIG.name} records only. Deleting your
+              authentication account may also affect other {APP_CONFIG.parentBrand} apps sharing
+              this login.
             </p>
           </div>
         </div>
-        <form onSubmit={handleSaveProfile} className="flex flex-col sm:flex-row sm:items-end gap-3 max-w-md">
+
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto text-[var(--color-danger)] border-[var(--color-danger)]"
+            onClick={() => setDeleteDataOpen(true)}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            Delete challenge data
+          </Button>
+          <Button
+            variant="danger"
+            className="w-full sm:w-auto"
+            onClick={() => setDeleteAccountOpen(true)}
+          >
+            Delete account
+          </Button>
+        </div>
+      </section>
+      </div>
+
+      {/* Mobile Manage Profile Dialog */}
+      <Dialog
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        title="Manage Profile"
+        description="Update your display name and review account details."
+        maxWidth="sm"
+      >
+        <form onSubmit={handleSaveProfile} className="space-y-4">
+          <div className="flex items-center gap-3">
+            <UserAvatar
+              src={user?.photoURL}
+              name={user?.displayName}
+              email={user?.email}
+              className="h-12 w-12 rounded-full border border-[var(--color-border)]"
+              fallbackClassName="bg-[var(--color-primary-light)] text-[18px] font-semibold text-[var(--color-primary)]"
+            />
+            <div className="min-w-0">
+              <p className="text-[14px] font-medium leading-snug text-[var(--color-text)] [overflow-wrap:anywhere]">
+                {user?.email || user?.phoneNumber || 'Signed in'}
+              </p>
+              <p className="text-[12px] text-[var(--color-text-muted)]">Joined {createdLabel}</p>
+            </div>
+          </div>
           <Input
             label="Display name"
             value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            maxLength={100}
+            onChange={(e) => {
+              setDisplayName(e.target.value);
+              if (displayNameError) setDisplayNameError('');
+            }}
+            maxLength={APP_CONFIG.maxDisplayNameLength}
+            error={displayNameError || undefined}
+            hint={`${displayName.length}/${APP_CONFIG.maxDisplayNameLength} characters`}
+            placeholder="Your name"
           />
-          <Button type="submit" loading={savingProfile}>
-            Save
-          </Button>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setDisplayName(user?.displayName ?? '');
+                setDisplayNameError('');
+                setProfileOpen(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={savingProfile}>
+              Save
+            </Button>
+          </div>
         </form>
-      </section>
+      </Dialog>
 
-      {/* Preferences Section */}
-      <section className="space-y-4 border-b border-[var(--color-border)] pb-6">
-        <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Preferences</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* Mobile Password & Security Dialog */}
+      <Dialog
+        open={securityOpen}
+        onClose={() => setSecurityOpen(false)}
+        title="Password & Security"
+        description="Connected sign-in providers and password settings."
+        maxWidth="sm"
+      >
+        <div className="divide-y divide-[var(--color-border)]">
+          <div className="py-3 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[14px] font-medium text-[var(--color-text)]">Google Account</p>
+              <p className="text-[12px] text-[var(--color-text-muted)]">
+                {hasGoogleProvider ? 'Connected' : 'Not linked'}
+              </p>
+            </div>
+            {hasGoogleProvider ? (
+              <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--color-success)]">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                Linked
+              </span>
+            ) : (
+              <Button variant="outline" size="sm" onClick={handleLinkGoogle}>
+                Link
+              </Button>
+            )}
+          </div>
+          {hasPasswordProvider && (
+            <div className="py-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[14px] font-medium text-[var(--color-text)]">Password</p>
+                <p className="text-[12px] text-[var(--color-text-muted)]">Update login password</p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSecurityOpen(false);
+                  setPasswordOpen(true);
+                }}
+              >
+                Change
+              </Button>
+            </div>
+          )}
+        </div>
+      </Dialog>
+
+      {/* Mobile Currency Dialog */}
+      <Dialog
+        open={currencyOpen}
+        onClose={() => setCurrencyOpen(false)}
+        title="Currency"
+        description="Choose the currency used for savings calculations."
+        maxWidth="sm"
+      >
+        <div className="space-y-4">
           <Select
-            label="Currency"
+            label="Display currency"
             value={currency}
             onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
             options={CURRENCY_OPTIONS.map((c) => ({ value: c.code, label: c.label }))}
           />
-          <Select
-            label="Theme"
-            value={theme}
-            onChange={(e) => setTheme(e.target.value as ThemePreference)}
-            options={[
-              { value: 'system', label: 'System' },
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' },
-            ]}
-          />
-        </div>
-        <div>
-          <Button onClick={handleSavePreferences} loading={savingPrefs}>
-            Save preferences
-          </Button>
-        </div>
-
-        <div className="pt-4 border-t border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <h3 className="text-[14px] font-medium text-[var(--color-text)] inline-flex items-center gap-2">
-              <Smartphone className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
-              Install App
-            </h3>
-            <p className="text-[13px] text-[var(--color-text-muted)]">
-              {isInstalled
-                ? 'WitSave365 is installed on this device.'
-                : isIosSafari
-                  ? 'On iPhone/iPad Safari, tap Share then Add to Home Screen.'
-                  : canInstall
-                    ? 'Install WitSave365 for quick home-screen access.'
-                    : 'Use your browser menu ("Install app" or "Add to Home Screen") to install.'}
-            </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setCurrencyOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSavePreferences} loading={savingPrefs}>
+              Save
+            </Button>
           </div>
-          {isInstalled ? (
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--color-success)] shrink-0">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              Installed
-            </span>
-          ) : canInstall ? (
+        </div>
+      </Dialog>
+
+      {/* Mobile Theme Dialog */}
+      <Dialog
+        open={themeOpen}
+        onClose={() => setThemeOpen(false)}
+        title="Theme"
+        description="Choose your preferred appearance."
+        maxWidth="sm"
+      >
+        <div className="space-y-2">
+          {THEME_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const active = theme === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => void handleSelectTheme(opt.value)}
+                className={`flex w-full items-center justify-between rounded-[8px] border px-4 py-3 text-[14px] font-medium cursor-pointer ${
+                  active
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-light)]/50 text-[var(--color-primary)]'
+                    : 'border-[var(--color-border)] text-[var(--color-text)]'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {opt.label}
+                </span>
+                {active && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      </Dialog>
+
+      {/* Change Password Dialog */}
+      <Dialog
+        open={passwordOpen}
+        onClose={() => {
+          setPasswordOpen(false);
+          passwordForm.reset();
+        }}
+        title="Change password"
+        description="Enter your current password and choose a new password."
+        maxWidth="sm"
+      >
+        <form onSubmit={passwordForm.handleSubmit(handlePasswordChange)} className="space-y-3.5">
+          <Input
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+            maxLength={APP_CONFIG.maxPasswordLength}
+            error={passwordForm.formState.errors.currentPassword?.message}
+            {...passwordForm.register('currentPassword')}
+          />
+          <Input
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            maxLength={APP_CONFIG.maxPasswordLength}
+            error={passwordForm.formState.errors.newPassword?.message}
+            {...passwordForm.register('newPassword')}
+          />
+          <Input
+            label="Confirm new password"
+            type="password"
+            autoComplete="new-password"
+            maxLength={APP_CONFIG.maxPasswordLength}
+            error={passwordForm.formState.errors.confirmPassword?.message}
+            {...passwordForm.register('confirmPassword')}
+          />
+          <div className="flex justify-end gap-2 pt-2">
             <Button
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                const outcome = await promptInstall();
-                if (outcome === 'accepted') {
-                  toast.success('WitSave365 installed!');
-                }
+              variant="secondary"
+              onClick={() => {
+                setPasswordOpen(false);
+                passwordForm.reset();
               }}
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Install App
+              Cancel
             </Button>
-          ) : null}
-        </div>
-      </section>
-
-      {/* Security Section */}
-      <section className="space-y-4 border-b border-[var(--color-border)] pb-6">
-        <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Security</h2>
-        <div className="flex flex-wrap items-center gap-3 text-[13px] text-[var(--color-text-secondary)]">
-          <span>
-            Connected providers:{' '}
-            <strong>
-              {[
-                hasPasswordProvider ? 'Email/Password' : null,
-                hasGoogleProvider ? 'Google' : null,
-              ]
-                .filter(Boolean)
-                .join(', ') || 'None'}
-            </strong>
-          </span>
-          {!hasGoogleProvider && (
-            <Button variant="outline" size="sm" onClick={handleLinkGoogle}>
-              Link Google
-            </Button>
-          )}
-        </div>
-
-        {hasPasswordProvider && (
-          <form
-            onSubmit={passwordForm.handleSubmit(handlePasswordChange)}
-            className="space-y-3 max-w-md pt-2"
-          >
-            <Input
-              label="Current password"
-              type="password"
-              autoComplete="current-password"
-              error={passwordForm.formState.errors.currentPassword?.message}
-              {...passwordForm.register('currentPassword')}
-            />
-            <Input
-              label="New password"
-              type="password"
-              autoComplete="new-password"
-              error={passwordForm.formState.errors.newPassword?.message}
-              {...passwordForm.register('newPassword')}
-            />
-            <Input
-              label="Confirm new password"
-              type="password"
-              autoComplete="new-password"
-              error={passwordForm.formState.errors.confirmPassword?.message}
-              {...passwordForm.register('confirmPassword')}
-            />
-            <Button
-              type="submit"
-              variant="outline"
-              loading={passwordForm.formState.isSubmitting}
-            >
+            <Button type="submit" loading={passwordForm.formState.isSubmitting}>
               Update password
             </Button>
-          </form>
-        )}
-
-        <div className="pt-2">
-          <Button variant="ghost" onClick={() => signOut()}>
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            Sign out
-          </Button>
-        </div>
-      </section>
-
-      {/* Data Management Section */}
-      <section className="space-y-4">
-        <h2 className="text-[16px] font-semibold text-[var(--color-text)]">Data Management</h2>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button variant="outline" onClick={handleExportJson} loading={exportingJson}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Export JSON backup
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleImportFile}
-            className="hidden"
-          />
-          <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            Import JSON backup
-          </Button>
-        </div>
-
-        <div className="pt-4 border-t border-[var(--color-border)] space-y-3">
-          <div className="flex items-start gap-2 text-[13px] text-[var(--color-text-secondary)]">
-            <ShieldAlert className="h-4 w-4 text-[var(--color-danger)] shrink-0 mt-0.5" aria-hidden="true" />
-            <p>
-              Deleting challenge data removes all {APP_CONFIG.name} records only. Deleting your
-              Firebase authentication account may also affect other {APP_CONFIG.parentBrand}{' '}
-              applications sharing this login.
-            </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Button
-              variant="outline"
-              className="text-[var(--color-danger)] border-[var(--color-danger)]"
-              onClick={() => setDeleteDataOpen(true)}
-            >
-              Delete all challenge data
-            </Button>
-            <Button variant="danger" onClick={() => setDeleteAccountOpen(true)}>
-              Delete account
-            </Button>
-          </div>
-        </div>
-      </section>
+        </form>
+      </Dialog>
 
       {/* JSON Import Preview Dialog */}
       <Dialog
@@ -543,6 +1276,8 @@ export function SettingsPage() {
             <Input
               label="Confirm current password"
               type="password"
+              autoComplete="current-password"
+              maxLength={APP_CONFIG.maxPasswordLength}
               value={deletePassword}
               onChange={(e) => setDeletePassword(e.target.value)}
             />

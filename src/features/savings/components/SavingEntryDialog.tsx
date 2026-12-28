@@ -69,6 +69,10 @@ export function SavingEntryDialog({
       setError('Amount exceeds the allowed maximum.');
       return;
     }
+    if (note.trim().length > APP_CONFIG.maxNoteLength) {
+      setError(`Note cannot exceed ${APP_CONFIG.maxNoteLength} characters.`);
+      return;
+    }
 
     setSaving(true);
     try {
@@ -123,6 +127,7 @@ export function SavingEntryDialog({
           label={`Amount saved (${currency})`}
           type="text"
           inputMode="decimal"
+          maxLength={APP_CONFIG.maxAmountInputLength}
           placeholder="0"
           value={amountInput}
           onChange={(e) => setAmountInput(e.target.value)}

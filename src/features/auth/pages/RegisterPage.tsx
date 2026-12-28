@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { APP_CONFIG } from '@/config/app';
 import { FirebaseSetupNotice } from '@/components/common/FirebaseSetupNotice';
 import { GoogleSignInButton } from '@/features/auth/components/GoogleSignInButton';
 import { registerSchema, type RegisterFormValues } from '@/features/auth/schemas/authSchemas';
@@ -100,6 +101,7 @@ export function RegisterPage() {
           type="text"
           autoComplete="name"
           placeholder="Your name"
+          maxLength={APP_CONFIG.maxDisplayNameLength}
           error={errors.name?.message}
           disabled={!firebaseReady}
           {...register('name')}
@@ -109,6 +111,7 @@ export function RegisterPage() {
           type="email"
           autoComplete="email"
           placeholder="you@example.com"
+          maxLength={APP_CONFIG.maxEmailLength}
           error={errors.email?.message}
           disabled={!firebaseReady}
           {...register('email')}
@@ -118,6 +121,7 @@ export function RegisterPage() {
           type="password"
           autoComplete="new-password"
           placeholder="At least 8 characters"
+          maxLength={APP_CONFIG.maxPasswordLength}
           error={errors.password?.message}
           disabled={!firebaseReady}
           {...register('password')}
@@ -127,6 +131,7 @@ export function RegisterPage() {
           type="password"
           autoComplete="new-password"
           placeholder="Re-enter your password"
+          maxLength={APP_CONFIG.maxPasswordLength}
           error={errors.confirmPassword?.message}
           disabled={!firebaseReady}
           {...register('confirmPassword')}

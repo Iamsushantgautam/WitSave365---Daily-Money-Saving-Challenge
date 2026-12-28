@@ -57,11 +57,27 @@ export const APP_CONFIG = {
     { key: 'linkedin', label: 'LinkedIn', url: 'https://www.linkedin.com/in/iamsushantgautam/' },
     { key: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/sushant.webdev/' },
   ],
+  minDisplayNameLength: 2,
+  maxDisplayNameLength: 40,
+  maxEmailLength: 254,
+  minPasswordLength: 8,
+  minLoginPasswordLength: 6,
+  maxPasswordLength: 128,
+  minContactNameLength: 2,
+  maxContactNameLength: 60,
+  maxContactSubjectLength: 120,
+  minContactMessageLength: 10,
+  maxContactMessageLength: 2000,
+  maxSearchLength: 100,
   maxNoteLength: 240,
+  minChallengeNameLength: 2,
   maxChallengeNameLength: 100,
   maxChallengeDescriptionLength: 500,
   maxDurationDays: 3650,
+  maxAmountRupees: 1_000_000_000, // ₹100 Cr safety ceiling
   maxAmountPaise: 100_000_000_000, // ₹100 Cr safety ceiling
+  maxAmountInputLength: 16,
+  maxBackupFileSizeBytes: 5 * 1024 * 1024, // 5 MB
 } as const;
 
 export const CURRENCY_OPTIONS: { code: CurrencyCode; label: string; symbol: string; locale: string }[] = [
